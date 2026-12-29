@@ -40,3 +40,9 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 - `standards/`:项目上下文、需求与验收标准、进度、通用规范
 
 服务端口:8004(详见 `standards/00-project-context.md`)。
+
+线上访问:部署服务器公网地址 + 8004 端口,例如 `http://<SSH_HOST>:8004/`。
+两个页面:**数据分析**(概览统计 / 多维筛选联动 / 类别认购率 / 数值分布 / 明细预览)与**认购预测**(点选客户属性 → 输出是否会认购及概率)。
+健康检查:`http://<SSH_HOST>:8004/_stcore/health` 返回 `ok` 即服务正常。
+
+> 安全组需放行 8004–8010 才能从外部访问;若服务器只能经云梯(`up.yd.qcloud.com`)进入,则在云梯终端内用 `curl localhost:8004/_stcore/health` 验证。
