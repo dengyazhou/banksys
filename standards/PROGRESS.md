@@ -8,9 +8,9 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`开发中` —— 对应 `06` 六步流程**第③步确认门 3**(模块 3 完成,等人类确认后做模块 4)
-- **上一步完成**:模块 3(`src/analysis.py` + `app/views/data_analysis.py` + `app/main.py` + 9 个单测)完成,本地门禁全绿(42 passed,覆盖率 97.17%),Streamlit 8004 冒烟启动、`/_stcore/health` 返回 `ok`、首页 HTTP 200,已提交到 `feature/1-project-init-ci-cd`。
-- **下一步 (TODO 第一条)**:模块 4 —— `src/predict.py` + `app/views/prediction.py` 点选预测页与测试。
+- **阶段**:`开发中` —— 对应 `06` 六步流程**第③步确认门 3**(模块 4 完成,等人类确认后做模块 5)
+- **上一步完成**:模块 4(`src/predict.py` + `app/views/prediction.py` + 双页导航 + 6 个单测)完成,本地门禁全绿(48 passed,覆盖率 97.48%),Streamlit 8004 冒烟启动、`/_stcore/health` 返回 `ok`、首页 HTTP 200,已提交到 `feature/1-project-init-ci-cd`。
+- **下一步 (TODO 第一条)**:模块 5 —— `Dockerfile` + `ci.yml`/`cd.yml` + 本地 CI 自检。
 - **阻塞项**:无。
 
 ---
@@ -22,7 +22,7 @@
 - [x] 勘察银行营销数据集结构与标签分布
 - [x] 填写 `standards/00-project-context.md`
 - [x] 填写 `standards/01-requirements.md`(US-1~US-4,含 Given-When-Then 验收标准)
-- [ ] **✋ 等 yazhou 确认上述文档,再进入第①步**
+- [x] yazhou 已确认上述文档,进入第①步
 
 **第①步 · 建仓 + 配 Secrets(✋ 确认门 1)**
 - [x] `gh` 创建 GitHub 仓库 `dengyazhou/banksys`(public),`main` 仅放最小引导提交 `d9e2605`(.gitignore / 占位 README / standards/)
@@ -30,15 +30,14 @@
 
 **第②步 · 开 feature 分支(✋ 确认门 2)**
 - [x] 从最新 `main` 切出分支 `feature/1-project-init-ci-cd`
-- [ ] **✋ 等 yazhou 确认分支名**
+- [x] yazhou 已确认分支名 `feature/1-project-init-ci-cd`
 
 **第③步 · 逐模块开发(✋ 确认门 3,每模块汇报)**
 - [x] 模块 1:工程骨架(`requirements*.txt`、`pyproject.toml`、`.gitignore`、README)+ 数据入库 + `src/data.py`/`src/features.py` + 22 个单测(本地门禁全绿)
 - [x] 模块 2:`src/train.py`/`src/evaluate.py` + 离线训练与 AUC 门禁单测(留出集 AUC=0.8077,33 passed / 98.31%)
 - [x] 模块 3:`app/views/data_analysis.py` + `src/analysis.py` + 单测(42 passed / 97.17%,8004 冒烟通过)
-- [ ] **✋ 确认模块 3 后做模块 4**:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测
-- [ ] 模块 4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测
-- [ ] 模块 5:`Dockerfile` + `ci.yml`/`cd.yml` + 本地 CI 自检
+- [x] 模块 4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测(48 passed / 97.48%)
+- [ ] **✋ 确认模块 4 后做模块 5**:`Dockerfile` + `ci.yml`/`cd.yml` + 本地 CI 自检
 
 **第④步 · 本地 CI 自检(✋ 确认门 4)**
 - [ ] `ruff format --check .` + `ruff check .` + `pytest --cov --cov-fail-under=80` + 模型 AUC 门禁全绿(本地不强制 docker)
@@ -84,5 +83,6 @@
 - [x] 2026-12-29 模块 1 完成:22 个单测全过,覆盖率 97.96%,ruff 双检通过;数据入库与特征口径统一,排除 `duration`/`id`。
 - [x] 2026-12-29 模块 2 完成:LogisticRegression(balanced) 留出集 AUC=0.8077 / F1=0.4874,质量门禁 0.75;33 passed / 98.31%。
 - [x] 2026-12-29 模块 3 完成:数据分析页(概览/筛选/类别认购率/数值分布/明细预览),42 passed / 97.17%;8004 健康检查 `ok`。
+- [x] 2026-12-29 模块 4 完成:点选预测页(月均值自动带出宏观指标、示例客户、概率与结论、免责提示),48 passed / 97.48%。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
