@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # 在 runner 构建并导出镜像:服务器可能无法直连 Docker Hub / PyPI
+      # 在 runner 构建并导出镜像:仅在服务器本地增量构建失败时作为回退
       - name: Build and export image on runner
         run: |
           docker build -t banksys:latest .
@@ -34,19 +34,23 @@ jobs:
         run: |
           ARCHIVE="banksys-image-$(printf '%s' "$GITHUB_SHA" | cut -c1-8).tar.gz"
           SSH_OPTS="-i ~/.ssh/deploy_key -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10"
+          HASH_CMD='{ cat Dockerfile requirements.txt; find data src app -type f -not -path "*/__pycache__/*" | sort | xargs cat; } | sha256sum | cut -d" " -f1'
           ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "mkdir -p /opt/banksys"
           rsync -az --delete \
             -e "ssh $SSH_OPTS" \
             --exclude '.git' --exclude '.venv' --exclude 'artifacts' \
             --exclude 'banksys-image-*.tar.gz' \
             ./ "${SSH_USER}@${SSH_HOST}:/opt/banksys/"
-          IMAGE_ID="$(docker image inspect banksys:latest --format '{{.Id}}')"
-          REMOTE_ID="$(ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "docker image inspect banksys:latest --format '{{.Id}}' 2>/dev/null || echo MISSING" | tail -n 1)"
-          echo ">> runner 镜像 ${IMAGE_ID} / 服务器镜像 ${REMOTE_ID}"
-          if [ "$IMAGE_ID" = "$REMOTE_ID" ]; then
-            echo ">> 服务器已有相同镜像,跳过镜像包传输"
+          LOCAL_HASH="$(eval "$HASH_CMD")"
+          REMOTE_HASH="$(ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "cd /opt/banksys && $HASH_CMD" | tail -n 1)"
+          REMOTE_IMAGE="$(ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "docker image inspect banksys:latest --format '{{.Id}}' 2>/dev/null || echo MISSING" | tail -n 1)"
+          echo ">> 内容哈希 runner=${LOCAL_HASH} 服务器=${REMOTE_HASH} / 服务器镜像=${REMOTE_IMAGE}"
+          if [ "$LOCAL_HASH" = "$REMOTE_HASH" ] && [ "$REMOTE_IMAGE" != "MISSING" ]; then
+            echo ">> 镜像内容与服务器一致,跳过镜像构建与传输"
+          elif [ "$REMOTE_IMAGE" != "MISSING" ] && ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "cd /opt/banksys && timeout 600 docker build --build-arg BASE_IMAGE=banksys:latest -t banksys:latest ."; then
+            echo ">> 服务器本地增量构建成功,跳过镜像传输"
           else
-            echo ">> 传输镜像包 ${ARCHIVE}(断点续传 + 整体进度)"
+            echo ">> 回退:传输镜像包 ${ARCHIVE}(断点续传 + 整体进度)"
             rsync -azP --append-verify --info=progress2 --timeout=600 \
               -e "ssh $SSH_OPTS" \
               /tmp/banksys-image.tar.gz "${SSH_USER}@${SSH_HOST}:/opt/banksys/${ARCHIVE}"
