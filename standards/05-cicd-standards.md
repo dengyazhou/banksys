@@ -73,7 +73,7 @@ on:
 | 健康检查 | 最后执行 `curl -fsS http://localhost:<PORT>/<HEALTHCHECK>` |
 | 可选预热 | 课前在服务器预拉基础镜像,减少等待 |
 | 服务器外网受限 | 在 runner 构建并 `docker save \| gzip` 导出镜像,rsync 到服务器后 `docker load -i`;服务器只负责运行容器,不依赖 Docker Hub / PyPI |
-| 大镜像包传输 | 镜像包按 commit 前 8 位命名(同 commit 可续传),`rsync -azP --append-verify --info=progress2 --timeout=600 --contimeout=60`,SSH 开启 `ServerAliveInterval=30`;项目同步用 `--exclude '*-image-*.tar.gz'` 避免 `--delete` 删掉未完成包;load 成功后清理旧包 |
+| 大镜像包传输 | 镜像包按 commit 前 8 位命名(同 commit 可续传),`rsync -azP --append-verify --info=progress2 --timeout=600`,SSH 开启 `-o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10`;项目同步用 `--exclude '*-image-*.tar.gz'` 避免 `--delete` 删掉未完成包;load 成功后清理旧包 |
 
 Python 项目推荐:
 
@@ -173,6 +173,7 @@ pip install -r requirements.txt -r requirements-dev.txt -i https://pypi.tuna.tsi
 | CI 红:`FileNotFoundError` 找不到数据 | 数据被 `.gitignore` 排除,干净 runner 上没有。公开教学数据可入库;敏感数据则在 CI 里下载/造样本 |
 | `docker run` 报 `port is already allocated`(exit 125) | 主机端口被占用;容器内端口固定、主机端口在预留区间自动回退(见第 4 节);`docker rm -f <APP>` 幂等替换自身 |
 | 服务器 `docker build` 拉不到基础镜像(`registry-1.docker.io ... connection refused`) | 服务器无法直连 Docker Hub;改为在 CI runner 上 `docker build` + `docker save \| gzip`,rsync 镜像 tar 到服务器后 `docker load -i`,服务器无需访问外网镜像源 |
+| rsync 报 `The --contimeout option may only be used when connecting to an rsync daemon` | `--contimeout` 仅用于 `rsync://` daemon 模式,SSH remote shell 不可用;连接超时改用 `-e "ssh -o ConnectTimeout=30"` |
 | rsync 传大镜像静默卡住数十分钟 | 跨境 SSH 单流带宽低且 rsync 默认无进度;改用版本化包名 + `--append-verify --info=progress2` 断点续传并观察进度,必要时改走国内镜像仓库 push/pull |
 | `git push` 卡住/`Recv failure`/`Connection reset` | SSH 22 被拦可切 443;HTTPS 偶发抖动则重试几次 |
 | Actions 读不到变量 | Secret 名是否拼错、是否在正确仓库 |
