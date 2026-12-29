@@ -8,10 +8,12 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`开发中` —— 对应 `06` 六步流程**第③步确认门 3**(模块 4 完成,等人类确认后做模块 5)
-- **上一步完成**:模块 4(`src/predict.py` + `app/views/prediction.py` + 双页导航 + 6 个单测)完成,本地门禁全绿(48 passed,覆盖率 97.48%),Streamlit 8004 冒烟启动、`/_stcore/health` 返回 `ok`、首页 HTTP 200,已提交到 `feature/1-project-init-ci-cd`。
-- **下一步 (TODO 第一条)**:模块 5 —— `Dockerfile` + `ci.yml`/`cd.yml` + 本地 CI 自检。
-- **阻塞项**:无。
+- **阶段**:`开发中` —— 对应 `06` 六步流程**第④步确认门 4**(本地 CI 自检全绿,等人类确认后 push + 提 PR)
+- **上一步完成**:模块 5(`Dockerfile`、`.dockerignore`、`ci.yml`、`cd.yml`、README 部署说明)完成;本地门禁全绿:`ruff format --check .`、`ruff check .`、`pytest`(48 passed / 97.48%)、`python -m src.train`(AUC=0.8077),两份 workflow YAML 语法校验通过。
+- **下一步 (TODO 第一条)**:等 yazhou 确认后进入第⑤步:push `feature/1-project-init-ci-cd` 并发起 PR,汇报 CI 状态后停下。
+- **阻塞项**:
+  1. **✋ 确认门 4**:本地自检结果待 yazhou 确认(本地未跑 docker build,按 `05` 第 2 节交给 CI)。
+  2. 服务器侧需确认:SSH 用户可执行 `docker`、放行 8004–8010 端口(CD 运行前准备)。
 
 ---
 
@@ -37,10 +39,11 @@
 - [x] 模块 2:`src/train.py`/`src/evaluate.py` + 离线训练与 AUC 门禁单测(留出集 AUC=0.8077,33 passed / 98.31%)
 - [x] 模块 3:`app/views/data_analysis.py` + `src/analysis.py` + 单测(42 passed / 97.17%,8004 冒烟通过)
 - [x] 模块 4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测(48 passed / 97.48%)
-- [ ] **✋ 确认模块 4 后做模块 5**:`Dockerfile` + `ci.yml`/`cd.yml` + 本地 CI 自检
+- [x] 模块 5:`Dockerfile` + `.dockerignore` + `ci.yml`/`cd.yml` + README 部署说明(YAML 校验通过)
+- [x] 本地 CI 自检全绿(48 passed / 97.48% / AUC=0.8077 / ruff 双检通过)
 
 **第④步 · 本地 CI 自检(✋ 确认门 4)**
-- [ ] `ruff format --check .` + `ruff check .` + `pytest --cov --cov-fail-under=80` + 模型 AUC 门禁全绿(本地不强制 docker)
+- [x] `ruff format --check .` + `ruff check .` + `pytest --cov --cov-fail-under=80` + 模型 AUC 门禁全绿(本地不强制 docker)
 
 **第⑤步 · 触发 PR(✋ 确认门 5)**
 - [ ] push feature 分支、AI 主动 `gh pr create`,汇报 PR 链接与 CI 状态后停下
@@ -84,5 +87,6 @@
 - [x] 2026-12-29 模块 2 完成:LogisticRegression(balanced) 留出集 AUC=0.8077 / F1=0.4874,质量门禁 0.75;33 passed / 98.31%。
 - [x] 2026-12-29 模块 3 完成:数据分析页(概览/筛选/类别认购率/数值分布/明细预览),42 passed / 97.17%;8004 健康检查 `ok`。
 - [x] 2026-12-29 模块 4 完成:点选预测页(月均值自动带出宏观指标、示例客户、概率与结论、免责提示),48 passed / 97.48%。
+- [x] 2026-12-29 模块 5 完成:Dockerfile(build 阶段离线训练固化模型)、CI/CD workflows;本地 CI 自检全绿,停在确认门 4。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
