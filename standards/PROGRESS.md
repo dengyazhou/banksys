@@ -8,10 +8,10 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`开发中` —— 对应 `06` 六步流程**第③步确认门 3**(模块 1 完成,等人类确认后做模块 2)
-- **上一步完成**:模块 1(工程骨架 + 数据入库 + `src/data.py`/`src/features.py` + 22 个单测)完成,本地门禁全绿(覆盖率 97.96%),已提交到 `feature/1-project-init-ci-cd`。
-- **下一步 (TODO 第一条)**:模块 2 —— `src/train.py`/`src/evaluate.py` 离线训练与 AUC 门禁及测试。
-- **阻塞项**:无(本机 Python 3.11 环境已用 `uv` 建好,依赖装在 `.venv/`)。
+- **阶段**:`开发中` —— 对应 `06` 六步流程**第③步确认门 3**(模块 2 完成,等人类确认后做模块 3)
+- **上一步完成**:模块 2(`src/train.py`/`src/evaluate.py` 离线训练、模型持久化与 AUC 门禁 + 11 个单测)完成,本地门禁全绿(33 passed,覆盖率 98.31%),已提交到 `feature/1-project-init-ci-cd`。
+- **下一步 (TODO 第一条)**:模块 3 —— `app/views/data_analysis.py` 数据分析交互页与分析纯函数及测试。
+- **阻塞项**:无。
 
 ---
 
@@ -34,8 +34,8 @@
 
 **第③步 · 逐模块开发(✋ 确认门 3,每模块汇报)**
 - [x] 模块 1:工程骨架(`requirements*.txt`、`pyproject.toml`、`.gitignore`、README)+ 数据入库 + `src/data.py`/`src/features.py` + 22 个单测(本地门禁全绿)
-- [ ] **✋ 确认模块 1 后做模块 2**:`src/train.py`/`src/evaluate.py` + 离线训练与 AUC 门禁单测
-- [ ] 模块 3:`app/views/data_analysis.py` + 分析纯函数与单测
+- [x] 模块 2:`src/train.py`/`src/evaluate.py` + 离线训练与 AUC 门禁单测(留出集 AUC=0.8077,33 passed / 98.31%)
+- [ ] **✋ 确认模块 2 后做模块 3**:`app/views/data_analysis.py` + 分析纯函数与单测
 - [ ] 模块 4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测
 - [ ] 模块 5:`Dockerfile` + `ci.yml`/`cd.yml` + 本地 CI 自检
 
@@ -69,7 +69,8 @@
 
 ## 已知坑 (GOTCHAS)
 
-- 暂无真实故障记录;首次本地自检与 CI/CD 运行后按“现象:根因;解决;验证”格式追加。
+- 本机 pytest 默认临时目录 `/var/folders/.../T/pytest-of-*` 报 `EEXIST`:沙箱文件代理对已存在的 tmp 根目录重复 mkdir 返回 EEXIST;解决:本地跑 `pytest --basetemp=/tmp/banksys-pytest`;验证:33 passed;CI 标准 runner 无此问题,ci.yml 仍用普通 `pytest`。
+- `joblib.load` 加载损坏文件可能抛 `KeyError`/`EOFError` 而非 `UnpicklingError`:`src/train.py::load_model` 已统一捕获并转为 `ModelNotFoundError`;验证:`test_load_model_corrupted_file_raises` 通过。
 
 ---
 
@@ -80,5 +81,6 @@
 - [x] 2026-12-29 建仓 `dengyazhou/banksys`,`main` 引导提交 `d9e2605` 已推送,停在 Secrets 确认门。
 - [x] 2026-12-29 Secrets 三项核对通过;切出 `feature/1-project-init-ci-cd`,停在分支确认门。
 - [x] 2026-12-29 模块 1 完成:22 个单测全过,覆盖率 97.96%,ruff 双检通过;数据入库与特征口径统一,排除 `duration`/`id`。
+- [x] 2026-12-29 模块 2 完成:LogisticRegression(balanced) 留出集 AUC=0.8077 / F1=0.4874,质量门禁 0.75;33 passed / 98.31%。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
