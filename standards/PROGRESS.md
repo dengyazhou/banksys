@@ -8,12 +8,12 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步 CD 传输优化**(用户反馈上传太慢,已定位跳过逻辑失效根因)
-- **上一步完成**:PR #5 合并(`b1492a2`),CD run `52519205474` 11 分钟又在大镜像传输时被 yazhou 取消。根因:干净 runner 每次 `docker build` 生成的镜像 config `created` 不同 → 镜像 ID 每次都变 → 「ID 相同跳过传输」从未生效。
-- **下一步 (TODO 第一条)**:本地自检后 push `fix/6-cd-local-build-and-content-hash` 并发 PR #6,CI 全绿后停下等 yazhou 合并复检 CD。
+- **阶段**:`已交付` —— `06` 六步流程**全部走完**(建仓 → 分支 → 逐模块开发 → 本地 CI 自检 → PR 人工审核合并 → CD 自动部署),线上服务已在 8004 跑起来
+- **上一步完成**:yazhou 合并 PR #6(`1f4269b`);CD run `52525413028` 全绿 —— 命中「服务器本地增量构建」路径,跳过 244MB 跨境传输,**全程 2 分 47 秒**;容器 `banksys` 已起,主机端口 **8004**,`/_stcore/health` 返回 `ok`。
+- **下一步 (TODO 第一条)**:等 yazhou 在浏览器打开 `http://<SSH_HOST>:8004/` 做人工验收(数据分析页 + 认购预测页);如需调整功能,走常规 feature 分支 + PR。
 - **阻塞项**:
-  1. **✋ 确认门 5(优化 PR)**:PR #6 待人类 Review 与合并(AI 不合并、不删分支);合并后应走「内容哈希一致 → 复用服务器已有镜像」路径,数分钟内完成部署。
-  2. 服务器侧需确认:安全组放行 8004–8010 端口。
+  1. **外部访问待人工确认**:本机直连 `SSH_HOST:8004` 超时、SSH 也连不上(安全组未对当前网络放行 / 需经云梯 `up.yd.qcloud.com` 访问);服务本身健康检查已在服务器本地通过。
+  2. 服务器侧建议:安全组按需放行 8004–8010,便于后续人工验收与监控。
 
 ---
 
@@ -57,7 +57,8 @@
 - [x] CD run `52487846547` 传完 244MB 镜像并 load 成功,但 Load 步骤 `script_stop` 拆坏多行函数 → 开 `fix/5-cd-skip-image-when-unchanged`(去 script_stop + 镜像 ID 相同跳过传输)
 - [x] PR #5 已发,CI run `52519001284` 全绿,yazhou 已合并(`b1492a2`);CD run `52519205474` 又因慢速上传被取消
 - [x] 定位「镜像 ID 比对跳过」失效根因,开 `fix/6-cd-local-build-and-content-hash`(内容哈希 + 服务器本地增量构建 + 断点续传回退)
-- [ ] PR #6 待 CI 全绿与 yazhou 合并,之后盯 CD 汇报最终端口、`/_stcore/health` 结果与访问地址
+- [x] PR #6 已发,CI run `52523726666` 全绿,yazhou 已合并(`1f4269b`)
+- [x] CD run `52525413028` 全绿:命中「服务器本地增量构建」跳过镜像传输,全程 2 分 47 秒,部署到主机端口 **8004**,`/_stcore/health` 返回 `ok`
 
 ---
 
@@ -87,7 +88,9 @@
 - rsync 3.5.2 报 `The --contimeout option may only be used when connecting to an rsync daemon`(CD run `52486938633`):`--contimeout` 只适用于 `rsync://` daemon,SSH remote shell 需用 `-e "ssh -o ConnectTimeout=30"`;验证:`fix/4` 本地自检 + PR CI 检查。
 - `appleboy/ssh-action@v1.0.3` 的 `script_stop: true` 在 `scriptCommands()` 里按 `\n` 拆分脚本并逐行插入 exit code 检查:多行 shell 函数(如 `port_in_use() { ... }`)被拆坏,表现为 `docker load` 输出 `Loaded image` 后整体 exit 1(CD run `52487846547`);解决:去掉该选项、脚本首行 `set -e`,复杂判断单行化。
 - 跨境 SSH 单流实际吞吐约 0.02–0.08 MB/s,244MB 镜像耗时约 3 小时:CD 增加 runner/服务器镜像 ID 比对,相同则跳过传输,避免每次部署重传。
-- 「镜像 ID 比对」跳过逻辑从未生效:CI runner 是干净环境,每次 `docker build` 的镜像 config 含 `created` 时间戳 → 镜像 ID 必变(CD run `52519205474` 再次触发上传被取消);改为构建上下文内容哈希比对 + 服务器本地增量构建(`ARG BASE_IMAGE`),runner 传镜像仅作回退。
+- 「镜像 ID 比对」跳过逻辑从未生效:CI runner 是干净环境,每次 `docker build` 的镜像 config 含 `created` 时间戳 → 镜像 ID 必变(CD run `52519205474` 再次触发上传被取消);改为构建上下文内容哈希比对 + 服务器本地增量构建(`ARG BASE_IMAGE`),runner 传镜像仅作回退。验证:CD run `52525413028` 命中本地增量构建路径,244MB 传输完全跳过,CD 从约 3 小时降到 2 分 47 秒。
+- 内容哈希与镜像 ID 都会随 runner 重新构建而变化,不能用它们判断「服务器已有镜像可用」:可靠做法是让服务器基于自己的已有镜像本地增量构建(`docker build --build-arg BASE_IMAGE=banksys:latest`),仅在缺镜像或构建失败时才回退跨境传包。
+- 本机无法直连部署服务器(`curl http://<SSH_HOST>:8004` 与 `ssh -p 26662` 均超时):服务器安全组未对当前网络放行,需经云梯(`up.yd.qcloud.com`)访问;线上可用性以 CD 内 `curl localhost:${PORT}/_stcore/health` 返回 `ok` 为准,不要因为本地连不上就判定部署失败。
 
 ---
 
@@ -112,5 +115,7 @@
 - [x] 2026-12-29 PR #4 合并(`bd7f706`),CD 镜像传完并 load 成功但部署脚本被 `script_stop` 拆坏;开 `fix/5-cd-skip-image-when-unchanged` 修复并反哺 `05` 标准。
 - [x] 2026-12-29 PR #5 已发,CI run `52519001284` 全绿,停在确认门 5。
 - [x] 2026-12-29 PR #5 合并(`b1492a2`),CD 上传慢问题定位为镜像 ID 比对失效,开 `fix/6-cd-local-build-and-content-hash` 优化并反哺 `05` 标准与 README。
+- [x] 2026-12-29 PR #6 已发(内容哈希 + 服务器本地增量构建 + 断点续传回退),CI run `52523726666` 全绿,停在确认门 5。
+- [x] 2026-12-29 PR #6 合并(`1f4269b`),**CD run `52525413028` 全绿**:跳过镜像跨境传输、服务器本地增量构建成功,部署到 8004,健康检查 `ok`,六步流程闭环完成。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
