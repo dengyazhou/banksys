@@ -33,7 +33,7 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
           ARCHIVE="banksys-image-$(printf '%s' "$GITHUB_SHA" | cut -c1-8).tar.gz"
-          SSH_OPTS="-i ~/.ssh/deploy_key -o ServerAliveInterval=30 -o ServerAliveCountMax=10"
+          SSH_OPTS="-i ~/.ssh/deploy_key -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10"
           ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "mkdir -p /opt/banksys"
           rsync -az --delete \
             -e "ssh $SSH_OPTS" \
@@ -41,8 +41,7 @@ jobs:
             --exclude 'banksys-image-*.tar.gz' \
             ./ "${SSH_USER}@${SSH_HOST}:/opt/banksys/"
           echo ">> 传输镜像包 ${ARCHIVE}(断点续传 + 整体进度)"
-          rsync -azP --append-verify --info=progress2 \
-            --timeout=600 --contimeout=60 \
+          rsync -azP --append-verify --info=progress2 --timeout=600 \
             -e "ssh $SSH_OPTS" \
             /tmp/banksys-image.tar.gz "${SSH_USER}@${SSH_HOST}:/opt/banksys/${ARCHIVE}"
 

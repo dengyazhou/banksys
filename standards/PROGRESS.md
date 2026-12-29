@@ -8,11 +8,11 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步 CD 复检受阻修复**(已按 yazhou 选定方案开修复分支)
-- **上一步完成**:yazhou 合并 PR #2(`19292125`);CI on main run `52482918032` 全绿;CD run `52482918225` 在 runner 构建导出 244MB 镜像后,`rsync` 静默卡 18 分钟被 yazhou 取消;yazhou 选择「SSH 断点续传 + 进度」方案。
-- **下一步 (TODO 第一条)**:本地自检后 push `fix/3-cd-resumable-image-sync` 并发 PR #3,CI 全绿后停下等 yazhou 合并复检 CD。
+- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步 CD 复检受阻修复**(rsync 参数错误,已开新修复分支)
+- **上一步完成**:yazhou 合并 PR #3(`08c6da9`);CD run `52486938633` 在 Sync 步骤 1 分钟内因 `--contimeout` 仅支持 rsync daemon 报错退出(修复分支自身引入的参数错误)。
+- **下一步 (TODO 第一条)**:本地自检后 push `fix/4-cd-rsync-ssh-options` 并发 PR #4,CI 全绿后停下等 yazhou 合并复检 CD。
 - **阻塞项**:
-  1. **✋ 确认门 5(修复 PR)**:PR #3 待人类 Review 与合并(AI 不合并、不删分支);合并后 CD 需耐心等待 244MB 镜像续传完成(约 20–30 分钟)。
+  1. **✋ 确认门 5(修复 PR)**:PR #4 待人类 Review 与合并(AI 不合并、不删分支);合并后 CD 需耐心等待 244MB 镜像续传完成(约 20–30 分钟)。
   2. 服务器侧需确认:安全组放行 8004–8010 端口。
 
 ---
@@ -52,7 +52,9 @@
 - [x] yazhou 人工合并 PR #1,触发 CI on main 与 CD
 - [x] CD 首跑失败 → 修复分支 `fix/2-cd-image-transfer` 发 PR #2,yazhou 已合并(`19292125`),CI on main 全绿
 - [x] CD 复检 run `52482918225` 卡在 244MB 镜像 rsync 传输被取消 → yazhou 选定「SSH 断点续传 + 进度」,开 `fix/3-cd-resumable-image-sync` 修复并反哺 `05` 标准
-- [ ] PR #3 待 CI 全绿与 yazhou 合并,之后盯 CD 汇报最终端口、`/_stcore/health` 结果与访问地址
+- [x] PR #3 已发,CI run `52486434755` 全绿,yazhou 已合并(`08c6da9`);CD run `52486938633` 报 `--contimeout` 仅支持 daemon
+- [ ] PR #4 修复 `-o ConnectTimeout=30` 待 CI 全绿与 yazhou 合并
+- [ ] 合并后盯 CD 汇报最终端口、`/_stcore/health` 结果与访问地址
 
 ---
 
@@ -79,6 +81,7 @@
 - CD 首跑(run `52481691604`)远端 `docker build` 报 `registry-1.docker.io ... connection refused`,服务器无法直连 Docker Hub:根因是服务器外网镜像源不可达;解决:改在 CI runner 构建镜像并 `docker save | gzip`,rsync 到 `/opt/banksys` 后 `docker load -i`,同步反哺 `05` 第 4/7 节;验证:待 PR #2 合并后 CD 复检。
 - SSH 登录横幅打印 `up.yd.qcloud.com` 微信扫码二维码:仅为服务器登录提示,`ssh`/`rsync` 实测成功,不是 auth 失败;勿误判为密钥问题。
 - CD 复检(run `52482918225`)在 `rsync` 传 244MB `banksys-image.tar.gz` 时静默卡 18 分钟、被人工取消:前两次连接(项目同步)正常,第三次大文件单流 SSH 吞吐不足;后续需 `--partial --info=progress2` 可见进度并支持断点续传,或改用国内镜像仓库 pull。
+- rsync 3.5.2 报 `The --contimeout option may only be used when connecting to an rsync daemon`(CD run `52486938633`):`--contimeout` 只适用于 `rsync://` daemon,SSH remote shell 需用 `-e "ssh -o ConnectTimeout=30"`;验证:`fix/4` 本地自检 + PR CI 检查。
 
 ---
 
@@ -97,5 +100,7 @@
 - [x] 2026-12-29 PR #1 合并;CD 首跑失败已定位根因并开 `fix/2-cd-image-transfer` 修复,按故障反哺更新 `05` 标准。
 - [x] 2026-12-29 PR #2 已发,CI run 52482592807 全绿,停在确认门 5 等人工合并触发 CD 复检。
 - [x] 2026-12-29 PR #2 合并(`19292125`),CI on main 全绿;CD 复检卡在 244MB 镜像传输被人工取消,已记录根因待定方案。
+- [x] 2026-12-29 yazhou 选定「SSH 断点续传 + 进度」,`fix/3-cd-resumable-image-sync` 发 PR #3,CI run `52486434755` 全绿,停在确认门 5。
+- [x] 2026-12-29 PR #3 合并(`08c6da9`),CD run `52486938633` 因 `--contimeout` 参数错误快速失败,已开 `fix/4-cd-rsync-ssh-options` 修复并反哺 `05` 标准。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
