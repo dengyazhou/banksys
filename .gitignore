@@ -16,6 +16,7 @@ htmlcov/
 # Model artifacts (generated at offline training / docker build)
 artifacts/
 
-# Local env & OS
+# Local env, workbuddy notes & OS
 .env
 .DS_Store
+.workbuddy/

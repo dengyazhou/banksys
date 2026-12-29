@@ -6,15 +6,12 @@
 
 ---
 
-## 当前状态 (最后更新: 2026-12-29 · by AI,待 yazhou 确认)
+## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`初始化` —— 对应 `06` 六步流程**第①步之前的需求确认门**(尚未建仓、未写任何业务代码)
-- **上一步完成**:通读 `standards/README.md`、`00/01/PROGRESS` 与 `02~06`;勘察课程数据集(train 22500×22 含标签、test 7500×21 无标签);填写 `00-project-context.md` 与 `01-requirements.md`(4 条用户故事 + 验收标准)。
-- **下一步 (TODO 第一条)**:等待 yazhou 确认 `00/01/PROGRESS` 与端口/部署信息;确认后执行第①步 `gh` 建仓 + 提示配置 Secrets。
-- **阻塞项**:
-  1. 需求与验收标准待 yazhou 确认(本轮已按要求停下)。
-  2. 部署服务器信息待提供:`SSH_HOST`、`SSH_USER`、`SSH_PRIVATE_KEY`(仅配 GitHub Secrets)。
-  3. 本机当前 Python 为 3.14.3,无 `ruff`/`pytest`/`streamlit`/`sklearn`;有 `uv` 可用,后续按 `05` 第 6 节用 `uv` 建 Python 3.11 环境。
+- **阶段**:`开发中` —— 对应 `06` 六步流程**第③步确认门 3**(模块 1 完成,等人类确认后做模块 2)
+- **上一步完成**:模块 1(工程骨架 + 数据入库 + `src/data.py`/`src/features.py` + 22 个单测)完成,本地门禁全绿(覆盖率 97.96%),已提交到 `feature/1-project-init-ci-cd`。
+- **下一步 (TODO 第一条)**:模块 2 —— `src/train.py`/`src/evaluate.py` 离线训练与 AUC 门禁及测试。
+- **阻塞项**:无(本机 Python 3.11 环境已用 `uv` 建好,依赖装在 `.venv/`)。
 
 ---
 
@@ -28,18 +25,19 @@
 - [ ] **✋ 等 yazhou 确认上述文档,再进入第①步**
 
 **第①步 · 建仓 + 配 Secrets(✋ 确认门 1)**
-- [ ] `gh` 创建 GitHub 仓库,`main` 仅放最小引导提交(.gitignore / 占位 README)
-- [ ] 提示并等待 yazhou 配置 `SSH_PRIVATE_KEY` / `SSH_HOST` / `SSH_USER`,`gh secret list` 核对
+- [x] `gh` 创建 GitHub 仓库 `dengyazhou/banksys`(public),`main` 仅放最小引导提交 `d9e2605`(.gitignore / 占位 README / standards/)
+- [x] **✋ yazhou 已配置 `SSH_PRIVATE_KEY` / `SSH_HOST` / `SSH_USER`,`gh secret list` 核对三项存在**
 
 **第②步 · 开 feature 分支(✋ 确认门 2)**
-- [ ] 从最新 `main` 切 `feature/1-project-init-ci-cd`,报出分支名等确认
+- [x] 从最新 `main` 切出分支 `feature/1-project-init-ci-cd`
+- [ ] **✋ 等 yazhou 确认分支名**
 
 **第③步 · 逐模块开发(✋ 确认门 3,每模块汇报)**
-- [ ] US-1:工程骨架(`requirements*.txt`、Dockerfile、`.gitignore`、ci.yml/cd.yml、README)与最小应用入口
-- [ ] US-3 前置:数据入库(`data/train.csv`、`data/test.csv`)+ `src/data.py` / `src/features.py` + 单测
-- [ ] US-3:`src/train.py` / `src/evaluate.py` + 离线训练与 AUC 门禁单测
-- [ ] US-2:`app/views/data_analysis.py` + 分析纯函数与单测
-- [ ] US-4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测
+- [x] 模块 1:工程骨架(`requirements*.txt`、`pyproject.toml`、`.gitignore`、README)+ 数据入库 + `src/data.py`/`src/features.py` + 22 个单测(本地门禁全绿)
+- [ ] **✋ 确认模块 1 后做模块 2**:`src/train.py`/`src/evaluate.py` + 离线训练与 AUC 门禁单测
+- [ ] 模块 3:`app/views/data_analysis.py` + 分析纯函数与单测
+- [ ] 模块 4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测
+- [ ] 模块 5:`Dockerfile` + `ci.yml`/`cd.yml` + 本地 CI 自检
 
 **第④步 · 本地 CI 自检(✋ 确认门 4)**
 - [ ] `ruff format --check .` + `ruff check .` + `pytest --cov --cov-fail-under=80` + 模型 AUC 门禁全绿(本地不强制 docker)
@@ -65,6 +63,7 @@
 | 2026-12-29 | 容器固定 8004,主机优先 8004、占用时在 8004–8010 回退 | 遵循 `05` 第 4 节端口标准与用户指定端口 8004 |
 | 2026-12-29 | 本地 Python 3.11 环境优先用 `uv` 创建 | 本机无 `conda`/`python3.11`,`uv` 已安装,符合 `05` 第 6 节优先级 |
 | 2026-12-29 | 模型质量门禁 `ROC-AUC >= 0.75`,首版可用 LogisticRegression 基线 | 正例率 13.12%,AUC 比准确率更能反映不平衡分类效果;首版上线后可按实测校准 |
+| 2026-12-29 | 数值特征边界由训练集 min/max 自动推断,不硬编码滑块范围 | 本数据集 `age` 16–101、`pdays` 0–1048(含 999),避免 UI 与训练口径漂移 |
 
 ---
 
@@ -78,5 +77,8 @@
 
 - [x] 2026-12-29 读完全部规范并完成数据集勘察(train 22500×22 / test 7500×21 无标签 / 正例率 13.12%)。
 - [x] 2026-12-29 填好 `standards/00-project-context.md` 与 `standards/01-requirements.md`,列出第一批 TODO,停在需求确认门。
+- [x] 2026-12-29 建仓 `dengyazhou/banksys`,`main` 引导提交 `d9e2605` 已推送,停在 Secrets 确认门。
+- [x] 2026-12-29 Secrets 三项核对通过;切出 `feature/1-project-init-ci-cd`,停在分支确认门。
+- [x] 2026-12-29 模块 1 完成:22 个单测全过,覆盖率 97.96%,ruff 双检通过;数据入库与特征口径统一,排除 `duration`/`id`。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
