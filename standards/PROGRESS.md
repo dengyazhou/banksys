@@ -1,0 +1,82 @@
+# PROGRESS · banksys 〔本项目活记忆 · 状态机〕
+
+> **作用**:这是项目的“存档点”。任意 AI、任意重启会话,读它即可知道当前做到哪、下一步做什么、踩过什么坑。
+> **更新时机**:每完成一个有意义步骤、每次会话结束前。
+> **格式要求**:时间倒序,最新在上;短、准、可接力。
+
+---
+
+## 当前状态 (最后更新: 2026-12-29 · by AI,待 yazhou 确认)
+
+- **阶段**:`初始化` —— 对应 `06` 六步流程**第①步之前的需求确认门**(尚未建仓、未写任何业务代码)
+- **上一步完成**:通读 `standards/README.md`、`00/01/PROGRESS` 与 `02~06`;勘察课程数据集(train 22500×22 含标签、test 7500×21 无标签);填写 `00-project-context.md` 与 `01-requirements.md`(4 条用户故事 + 验收标准)。
+- **下一步 (TODO 第一条)**:等待 yazhou 确认 `00/01/PROGRESS` 与端口/部署信息;确认后执行第①步 `gh` 建仓 + 提示配置 Secrets。
+- **阻塞项**:
+  1. 需求与验收标准待 yazhou 确认(本轮已按要求停下)。
+  2. 部署服务器信息待提供:`SSH_HOST`、`SSH_USER`、`SSH_PRIVATE_KEY`(仅配 GitHub Secrets)。
+  3. 本机当前 Python 为 3.14.3,无 `ruff`/`pytest`/`streamlit`/`sklearn`;有 `uv` 可用,后续按 `05` 第 6 节用 `uv` 建 Python 3.11 环境。
+
+---
+
+## 待办清单 (TODO,按优先级)
+
+**需求确认门(当前)**
+- [x] 读 `standards/README.md`、`00/01/PROGRESS`、`02~06`
+- [x] 勘察银行营销数据集结构与标签分布
+- [x] 填写 `standards/00-project-context.md`
+- [x] 填写 `standards/01-requirements.md`(US-1~US-4,含 Given-When-Then 验收标准)
+- [ ] **✋ 等 yazhou 确认上述文档,再进入第①步**
+
+**第①步 · 建仓 + 配 Secrets(✋ 确认门 1)**
+- [ ] `gh` 创建 GitHub 仓库,`main` 仅放最小引导提交(.gitignore / 占位 README)
+- [ ] 提示并等待 yazhou 配置 `SSH_PRIVATE_KEY` / `SSH_HOST` / `SSH_USER`,`gh secret list` 核对
+
+**第②步 · 开 feature 分支(✋ 确认门 2)**
+- [ ] 从最新 `main` 切 `feature/1-project-init-ci-cd`,报出分支名等确认
+
+**第③步 · 逐模块开发(✋ 确认门 3,每模块汇报)**
+- [ ] US-1:工程骨架(`requirements*.txt`、Dockerfile、`.gitignore`、ci.yml/cd.yml、README)与最小应用入口
+- [ ] US-3 前置:数据入库(`data/train.csv`、`data/test.csv`)+ `src/data.py` / `src/features.py` + 单测
+- [ ] US-3:`src/train.py` / `src/evaluate.py` + 离线训练与 AUC 门禁单测
+- [ ] US-2:`app/views/data_analysis.py` + 分析纯函数与单测
+- [ ] US-4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测
+
+**第④步 · 本地 CI 自检(✋ 确认门 4)**
+- [ ] `ruff format --check .` + `ruff check .` + `pytest --cov --cov-fail-under=80` + 模型 AUC 门禁全绿(本地不强制 docker)
+
+**第⑤步 · 触发 PR(✋ 确认门 5)**
+- [ ] push feature 分支、AI 主动 `gh pr create`,汇报 PR 链接与 CI 状态后停下
+
+**第⑥步 · 人工审核 → 合并 → CD(✋ 确认门 6)**
+- [ ] 等待 yazhou Review 与人工合并(AI 不合并、不删分支)
+- [ ] 盯 CD 流水线,汇报最终端口、`/_stcore/health` 结果与访问地址
+
+---
+
+## 关键决策记录 (ADR)
+
+| 日期 | 决策 | 理由 |
+|---|---|---|
+| 2026-12-29 | 数据集 `data/train.csv`、`data/test.csv` 复制进 Git,源目录只读 | 公开教学数据约 3.7 MB、不敏感;避免 CI 干净 runner 与 Docker 构建时 `FileNotFoundError`(`05` 第 7 节) |
+| 2026-12-29 | `test.csv` 无 `subscribe` 列,离线评估改用 `train.csv` 分层 80/20 留出集(`random_state=42`) | 测试集无标签,不能用于训练或算 AUC;避免误把 21 列当 22 列 |
+| 2026-12-29 | 预测特征排除 `duration` 与 `id`;宏观 5 指标按所选 `month` 从训练集均值自动带出 | `duration` 仅通话结束后可知,作输入属于标签泄漏;`id` 为纯标识;点选输入要求不让用户手填宏观数字 |
+| 2026-12-29 | 模型产物 `artifacts/model.joblib` 不进 Git,在 `docker build` 阶段离线训练并固化进镜像 | 镜像自包含、无需外置制品库;符合“大文件/模型产物默认不进 Git” |
+| 2026-12-29 | 健康检查端点使用 Streamlit 原生 `/_stcore/health`(返回 `ok`) | Streamlit 无自定义 `/health` 路由,避免 CD 健康检查假失败 |
+| 2026-12-29 | 容器固定 8004,主机优先 8004、占用时在 8004–8010 回退 | 遵循 `05` 第 4 节端口标准与用户指定端口 8004 |
+| 2026-12-29 | 本地 Python 3.11 环境优先用 `uv` 创建 | 本机无 `conda`/`python3.11`,`uv` 已安装,符合 `05` 第 6 节优先级 |
+| 2026-12-29 | 模型质量门禁 `ROC-AUC >= 0.75`,首版可用 LogisticRegression 基线 | 正例率 13.12%,AUC 比准确率更能反映不平衡分类效果;首版上线后可按实测校准 |
+
+---
+
+## 已知坑 (GOTCHAS)
+
+- 暂无真实故障记录;首次本地自检与 CI/CD 运行后按“现象:根因;解决;验证”格式追加。
+
+---
+
+## 里程碑 (DONE)
+
+- [x] 2026-12-29 读完全部规范并完成数据集勘察(train 22500×22 / test 7500×21 无标签 / 正例率 13.12%)。
+- [x] 2026-12-29 填好 `standards/00-project-context.md` 与 `standards/01-requirements.md`,列出第一批 TODO,停在需求确认门。
+
+> 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
