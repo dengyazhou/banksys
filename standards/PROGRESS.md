@@ -8,12 +8,12 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`开发中` —— 对应 `06` 六步流程**第④步确认门 4**(本地 CI 自检全绿,等人类确认后 push + 提 PR)
-- **上一步完成**:模块 5(`Dockerfile`、`.dockerignore`、`ci.yml`、`cd.yml`、README 部署说明)完成;本地门禁全绿:`ruff format --check .`、`ruff check .`、`pytest`(48 passed / 97.48%)、`python -m src.train`(AUC=0.8077),两份 workflow YAML 语法校验通过。
-- **下一步 (TODO 第一条)**:等 yazhou 确认后进入第⑤步:push `feature/1-project-init-ci-cd` 并发起 PR,汇报 CI 状态后停下。
+- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步故障修复**(CD 首跑失败,已按流程回第②步开修复分支)
+- **上一步完成**:yazhou 合并 PR #1(`8ddfe24`);CI on main 全绿;CD run `52481691604` 失败于远端 `docker build` 拉不到 `python:3.11-slim`。已切 `fix/2-cd-image-transfer` 改为 runner 构建 + `docker save/load` 传镜像,并同步反哺 `05` 标准。
+- **下一步 (TODO 第一条)**:本地自检后 push 修复分支并发 PR #2,CI 全绿后停下等 yazhou 合并触发 CD 复检。
 - **阻塞项**:
-  1. **✋ 确认门 4**:本地自检结果待 yazhou 确认(本地未跑 docker build,按 `05` 第 2 节交给 CI)。
-  2. 服务器侧需确认:SSH 用户可执行 `docker`、放行 8004–8010 端口(CD 运行前准备)。
+  1. **✋ 确认门 5(修复 PR)**:PR #2 待人类 Review 与合并(AI 不合并、不删分支)。
+  2. 服务器侧需确认:安全组放行 8004–8010 端口。
 
 ---
 
@@ -46,10 +46,11 @@
 - [x] `ruff format --check .` + `ruff check .` + `pytest --cov --cov-fail-under=80` + 模型 AUC 门禁全绿(本地不强制 docker)
 
 **第⑤步 · 触发 PR(✋ 确认门 5)**
-- [ ] push feature 分支、AI 主动 `gh pr create`,汇报 PR 链接与 CI 状态后停下
+- [x] push `feature/1-project-init-ci-cd`,AI 发起 PR #1 并汇报 CI 全绿后停下
 
 **第⑥步 · 人工审核 → 合并 → CD(✋ 确认门 6)**
-- [ ] 等待 yazhou Review 与人工合并(AI 不合并、不删分支)
+- [x] yazhou 人工合并 PR #1,触发 CI on main 与 CD
+- [ ] CD 首跑失败 → 修复分支 `fix/2-cd-image-transfer` 发 PR #2,等 yazhou 合并
 - [ ] 盯 CD 流水线,汇报最终端口、`/_stcore/health` 结果与访问地址
 
 ---
@@ -74,6 +75,8 @@
 
 - 本机 pytest 默认临时目录 `/var/folders/.../T/pytest-of-*` 报 `EEXIST`:沙箱文件代理对已存在的 tmp 根目录重复 mkdir 返回 EEXIST;解决:本地跑 `pytest --basetemp=/tmp/banksys-pytest`;验证:33 passed;CI 标准 runner 无此问题,ci.yml 仍用普通 `pytest`。
 - `joblib.load` 加载损坏文件可能抛 `KeyError`/`EOFError` 而非 `UnpicklingError`:`src/train.py::load_model` 已统一捕获并转为 `ModelNotFoundError`;验证:`test_load_model_corrupted_file_raises` 通过。
+- CD 首跑(run `52481691604`)远端 `docker build` 报 `registry-1.docker.io ... connection refused`,服务器无法直连 Docker Hub:根因是服务器外网镜像源不可达;解决:改在 CI runner 构建镜像并 `docker save | gzip`,rsync 到 `/opt/banksys` 后 `docker load -i`,同步反哺 `05` 第 4/7 节;验证:待 PR #2 合并后 CD 复检。
+- SSH 登录横幅打印 `up.yd.qcloud.com` 微信扫码二维码:仅为服务器登录提示,`ssh`/`rsync` 实测成功,不是 auth 失败;勿误判为密钥问题。
 
 ---
 
@@ -88,5 +91,7 @@
 - [x] 2026-12-29 模块 3 完成:数据分析页(概览/筛选/类别认购率/数值分布/明细预览),42 passed / 97.17%;8004 健康检查 `ok`。
 - [x] 2026-12-29 模块 4 完成:点选预测页(月均值自动带出宏观指标、示例客户、概率与结论、免责提示),48 passed / 97.48%。
 - [x] 2026-12-29 模块 5 完成:Dockerfile(build 阶段离线训练固化模型)、CI/CD workflows;本地 CI 自检全绿,停在确认门 4。
+- [x] 2026-12-29 PR #1 已发,云端 CI run 52481250561 全绿(含 docker build),停在确认门 5 等人工 Review/合并。
+- [x] 2026-12-29 PR #1 合并;CD 首跑失败已定位根因并开 `fix/2-cd-image-transfer` 修复,按故障反哺更新 `05` 标准。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。

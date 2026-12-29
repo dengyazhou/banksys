@@ -10,6 +10,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 在 runner 构建并导出镜像:服务器可能无法直连 Docker Hub / PyPI
+      - name: Build and export image on runner
+        run: |
+          docker build -t banksys:latest .
+          docker save banksys:latest | gzip > /tmp/banksys-image.tar.gz
+          ls -lh /tmp/banksys-image.tar.gz
+
       - name: Configure SSH key
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -20,7 +27,7 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
-      - name: Sync project to server
+      - name: Sync project and image to server
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
@@ -30,8 +37,11 @@ jobs:
             -e "ssh -i ~/.ssh/deploy_key" \
             --exclude '.git' --exclude '.venv' --exclude 'artifacts' \
             ./ "${SSH_USER}@${SSH_HOST}:/opt/banksys/"
+          rsync -az \
+            -e "ssh -i ~/.ssh/deploy_key" \
+            /tmp/banksys-image.tar.gz "${SSH_USER}@${SSH_HOST}:/opt/banksys/banksys-image.tar.gz"
 
-      - name: Build image and restart container
+      - name: Load image and restart container
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
         uses: appleboy/ssh-action@v1.0.3
@@ -44,7 +54,7 @@ jobs:
           script: |
             set -e
             cd /opt/banksys
-            docker build --build-arg PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple -t banksys:latest .
+            docker load -i /opt/banksys/banksys-image.tar.gz
 
             port_in_use() {
               ss -ltnH 2>/dev/null | grep -q ":$1 " && return 0
