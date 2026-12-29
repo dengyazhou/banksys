@@ -74,7 +74,8 @@ on:
 | 可选预热 | 课前在服务器预拉基础镜像,减少等待 |
 | 服务器外网受限 | 在 runner 构建并 `docker save \| gzip` 导出镜像,rsync 到服务器后 `docker load -i`;服务器只负责运行容器,不依赖 Docker Hub / PyPI |
 | 大镜像包传输 | 镜像包按 commit 前 8 位命名(同 commit 可续传),`rsync -azP --append-verify --info=progress2 --timeout=600`,SSH 开启 `-o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10`;项目同步用 `--exclude '*-image-*.tar.gz'` 避免 `--delete` 删掉未完成包;load 成功后清理旧包 |
-| 避免重复传大镜像 | 同步前比对 runner 与服务器 `docker image inspect banksys:latest --format '{{.Id}}'`,相同则跳过镜像包传输(仅同步代码),远端 `docker load` 也改为「镜像包存在才 load、否则复用已有镜像」 |
+| 避免重复传大镜像 | **不要用镜像 ID 比对**(干净 runner 每次重建,config 的 `created` 不同导致 ID 必变);改用「构建上下文内容哈希」(`Dockerfile` + `requirements.txt` + `data/src/app` 文件拼接后 `sha256sum`),在 runner 与服务器 `/opt/banksys` 分别计算比对,相同且服务器已有 `banksys:latest` 则跳过镜像构建与传输 |
+| 内容变化时零跨境上传 | 内容哈希不同且服务器已有镜像时,优先 `ssh "... cd /opt/banksys && docker build --build-arg BASE_IMAGE=banksys:latest -t banksys:latest ."` 本地增量构建(Dockerfile 用 `ARG BASE_IMAGE` 支持换 base);失败才回退 runner `docker save` + 断点续传 rsync |
 | 远端部署脚本 | `appleboy/ssh-action` 的 `script_stop: true` 会把 script 按换行拆成逐行独立命令,多行 shell 函数/复合语句会被拆坏;改用脚本首行 `set -e` 保证失败即停,并避免多行函数 |
 
 Python 项目推荐:
@@ -177,6 +178,7 @@ pip install -r requirements.txt -r requirements-dev.txt -i https://pypi.tuna.tsi
 | 服务器 `docker build` 拉不到基础镜像(`registry-1.docker.io ... connection refused`) | 服务器无法直连 Docker Hub;改为在 CI runner 上 `docker build` + `docker save \| gzip`,rsync 镜像 tar 到服务器后 `docker load -i`,服务器无需访问外网镜像源 |
 | rsync 报 `The --contimeout option may only be used when connecting to an rsync daemon` | `--contimeout` 仅用于 `rsync://` daemon 模式,SSH remote shell 不可用;连接超时改用 `-e "ssh -o ConnectTimeout=30"` |
 | `docker load` 输出 `Loaded image` 后脚本仍 exit 1 | `script_stop: true` 按行拆分 script,多行 `port_in_use() { ... }` 函数定义被拆坏;去掉该选项、脚本内 `set -e`,多行函数改为单行条件判断 |
+| 每次 CD 都重传 244MB 镜像 | 用镜像 ID 比对跳过永远不生效(干净 runner 重建镜像 ID 必变);改用构建上下文内容哈希,并让 Dockerfile 支持 `ARG BASE_IMAGE` 以便服务器本地增量构建 |
 | rsync 传大镜像静默卡住数十分钟 | 跨境 SSH 单流带宽低且 rsync 默认无进度;改用版本化包名 + `--append-verify --info=progress2` 断点续传并观察进度,必要时改走国内镜像仓库 push/pull |
 | `git push` 卡住/`Recv failure`/`Connection reset` | SSH 22 被拦可切 443;HTTPS 偶发抖动则重试几次 |
 | Actions 读不到变量 | Secret 名是否拼错、是否在正确仓库 |

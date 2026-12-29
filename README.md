@@ -27,8 +27,8 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 ## CI / CD
 
 - PR 触发 `.github/workflows/ci.yml`:`ruff format --check .`、`ruff check .`、`pytest --cov --cov-fail-under=80`、`python -m src.train`(AUC 门禁)与 `docker build`。
-- 合并 `main` 触发 `.github/workflows/cd.yml`:在 runner 构建镜像并导出 tar.gz,同步代码与镜像到 `/opt/banksys`,服务器 `docker load` 后替换 `banksys` 容器,主机端口优先 8004、占用时在 8004–8010 回退,最后校验 `/_stcore/health`。
-- 服务器需具备:SSH 登录权限、`/opt/banksys` 可写、当前用户可执行 `docker`、安全组放行 8004–8010；**无需访问 Docker Hub / PyPI**(镜像在 runner 构建)。
+- 合并 `main` 触发 `.github/workflows/cd.yml`:同步代码到 `/opt/banksys`,按「构建上下文内容哈希」判断镜像是否需更新 —— 内容一致则直接复用服务器已有镜像,内容变化优先在服务器基于已有镜像做本地增量构建,仅当两者都不可用时才回退到 runner 构建 + 断点续传镜像包(带进度);最后替换 `banksys` 容器,主机端口优先 8004、占用时在 8004–8010 回退,校验 `/_stcore/health`。
+- 服务器需具备:SSH 登录权限、`/opt/banksys` 可写、当前用户可执行 `docker`、安全组放行 8004–8010；**正常路径无需访问 Docker Hub / PyPI、无需跨境传大镜像**。
 - Secrets:`SSH_PRIVATE_KEY`、`SSH_HOST`、`SSH_USER`。
 
 ## 目录说明

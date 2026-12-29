@@ -8,11 +8,11 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步 CD 最终修复**(镜像已传完并 load 成功,只剩部署脚本修复)
-- **上一步完成**:yazhou 合并 PR #4(`bd7f706`);CD run `52487846547` 耗时约 3 小时传完 244MB 镜像,Sync 与 `docker load` 均成功,但在 Load 步骤因 `script_stop: true` 按行拆分多行 `port_in_use()` 函数导致整体 exit 1。服务器现已存在 `banksys:latest` 镜像(未起容器)。
-- **下一步 (TODO 第一条)**:本地自检后 push `fix/5-cd-skip-image-when-unchanged` 并发 PR #5,CI 全绿后停下等 yazhou 合并复检 CD。
+- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步 CD 传输优化**(用户反馈上传太慢,已定位跳过逻辑失效根因)
+- **上一步完成**:PR #5 合并(`b1492a2`),CD run `52519205474` 11 分钟又在大镜像传输时被 yazhou 取消。根因:干净 runner 每次 `docker build` 生成的镜像 config `created` 不同 → 镜像 ID 每次都变 → 「ID 相同跳过传输」从未生效。
+- **下一步 (TODO 第一条)**:本地自检后 push `fix/6-cd-local-build-and-content-hash` 并发 PR #6,CI 全绿后停下等 yazhou 合并复检 CD。
 - **阻塞项**:
-  1. **✋ 确认门 5(修复 PR)**:PR #5 待人类 Review 与合并(AI 不合并、不删分支);合并后因「镜像 ID 相同跳过传输」应可在数分钟内完成部署。
+  1. **✋ 确认门 5(优化 PR)**:PR #6 待人类 Review 与合并(AI 不合并、不删分支);合并后应走「内容哈希一致 → 复用服务器已有镜像」路径,数分钟内完成部署。
   2. 服务器侧需确认:安全组放行 8004–8010 端口。
 
 ---
@@ -55,7 +55,9 @@
 - [x] PR #3 已发,CI run `52486434755` 全绿,yazhou 已合并(`08c6da9`);CD run `52486938633` 报 `--contimeout` 仅支持 daemon
 - [x] PR #4 修复 `-o ConnectTimeout=30`,CI run `52487398926` 全绿,yazhou 已合并(`bd7f706`)
 - [x] CD run `52487846547` 传完 244MB 镜像并 load 成功,但 Load 步骤 `script_stop` 拆坏多行函数 → 开 `fix/5-cd-skip-image-when-unchanged`(去 script_stop + 镜像 ID 相同跳过传输)
-- [ ] PR #5 待 CI 全绿与 yazhou 合并,之后盯 CD 汇报最终端口、`/_stcore/health` 结果与访问地址
+- [x] PR #5 已发,CI run `52519001284` 全绿,yazhou 已合并(`b1492a2`);CD run `52519205474` 又因慢速上传被取消
+- [x] 定位「镜像 ID 比对跳过」失效根因,开 `fix/6-cd-local-build-and-content-hash`(内容哈希 + 服务器本地增量构建 + 断点续传回退)
+- [ ] PR #6 待 CI 全绿与 yazhou 合并,之后盯 CD 汇报最终端口、`/_stcore/health` 结果与访问地址
 
 ---
 
@@ -85,6 +87,7 @@
 - rsync 3.5.2 报 `The --contimeout option may only be used when connecting to an rsync daemon`(CD run `52486938633`):`--contimeout` 只适用于 `rsync://` daemon,SSH remote shell 需用 `-e "ssh -o ConnectTimeout=30"`;验证:`fix/4` 本地自检 + PR CI 检查。
 - `appleboy/ssh-action@v1.0.3` 的 `script_stop: true` 在 `scriptCommands()` 里按 `\n` 拆分脚本并逐行插入 exit code 检查:多行 shell 函数(如 `port_in_use() { ... }`)被拆坏,表现为 `docker load` 输出 `Loaded image` 后整体 exit 1(CD run `52487846547`);解决:去掉该选项、脚本首行 `set -e`,复杂判断单行化。
 - 跨境 SSH 单流实际吞吐约 0.02–0.08 MB/s,244MB 镜像耗时约 3 小时:CD 增加 runner/服务器镜像 ID 比对,相同则跳过传输,避免每次部署重传。
+- 「镜像 ID 比对」跳过逻辑从未生效:CI runner 是干净环境,每次 `docker build` 的镜像 config 含 `created` 时间戳 → 镜像 ID 必变(CD run `52519205474` 再次触发上传被取消);改为构建上下文内容哈希比对 + 服务器本地增量构建(`ARG BASE_IMAGE`),runner 传镜像仅作回退。
 
 ---
 
@@ -107,5 +110,7 @@
 - [x] 2026-12-29 PR #3 合并(`08c6da9`),CD run `52486938633` 因 `--contimeout` 参数错误快速失败,已开 `fix/4-cd-rsync-ssh-options` 修复并反哺 `05` 标准。
 - [x] 2026-12-29 PR #4 已发,CI run `52487398926` 全绿,停在确认门 5。
 - [x] 2026-12-29 PR #4 合并(`bd7f706`),CD 镜像传完并 load 成功但部署脚本被 `script_stop` 拆坏;开 `fix/5-cd-skip-image-when-unchanged` 修复并反哺 `05` 标准。
+- [x] 2026-12-29 PR #5 已发,CI run `52519001284` 全绿,停在确认门 5。
+- [x] 2026-12-29 PR #5 合并(`b1492a2`),CD 上传慢问题定位为镜像 ID 比对失效,开 `fix/6-cd-local-build-and-content-hash` 优化并反哺 `05` 标准与 README。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
