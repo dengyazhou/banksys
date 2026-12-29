@@ -190,6 +190,7 @@ pip install -r requirements.txt -r requirements-dev.txt -i https://pypi.tuna.tsi
 | rsync 成功但 docker build 失败 | 依赖下载、镜像源、Dockerfile |
 | 服务器本机 curl 通,外网打不开 | 安全组/防火墙是否放行端口(含回退端口段);注意 `localhost` 健康检查发现不了这个问题,要额外探测公网 `http://<SSH_HOST>:<PORT>/<HEALTHCHECK>` |
 | 每次部署端口向后漂移(8004 → 8005 → …),且漂移后外网打不开 | 端口检查发生在 `docker rm -f <APP>` **之前**,`docker ps --format '{{.Ports}}'` 把自身旧容器占用的 `<PORT>` 误判为他人占用;且云安全组往往只放行了 `<PORT>`。修复:先删旧容器并 `sleep 1`,只用 `ss -ltnH` 判断监听,部署后补公网可达性探测 |
+| 首页 HTTP 200 但页面白屏 / `StreamlitAPIException: Two pages resolve to the URL pathname` | `st.navigation` 的两个 callable(lambda 或同名函数)被推断为同一 pathname;每个 `st.Page` 显式设唯一 `url_path`。冒烟不能只 curl 首页,要用 AppTest 执行脚本(见 `03` 第 1 节) |
 | CD 日志二次报错 | 部署脚本是否缺 `set -e` |
 
 ---

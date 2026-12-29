@@ -18,6 +18,7 @@
 - 单元测试优先覆盖核心逻辑。
 - 集成测试覆盖接口、数据库、外部服务边界。
 - E2E 测试只覆盖关键路径,不要用它替代单元测试。
+- **Web 应用必须有「页面脚本级」冒烟测试**:只 curl 首页返回 200 不算测过。Streamlit 首页是静态外壳,脚本要在 WebSocket 会话建立后才执行,`st.navigation` / `st.Page` 之类的配置错误只会以页面内异常呈现。用 `streamlit.testing.v1.AppTest.from_file(绝对路径).run()` 断言 `at.exception` / `at.error` 为空,并断言至少一个 `at.title` 元素;相对路径按调用它的测试文件解析,必须传绝对路径。
 
 ## 2. 用例写法
 
