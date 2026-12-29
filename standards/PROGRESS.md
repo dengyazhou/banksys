@@ -8,9 +8,9 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`开发中` —— 对应 `06` 六步流程**第③步确认门 3**(模块 2 完成,等人类确认后做模块 3)
-- **上一步完成**:模块 2(`src/train.py`/`src/evaluate.py` 离线训练、模型持久化与 AUC 门禁 + 11 个单测)完成,本地门禁全绿(33 passed,覆盖率 98.31%),已提交到 `feature/1-project-init-ci-cd`。
-- **下一步 (TODO 第一条)**:模块 3 —— `app/views/data_analysis.py` 数据分析交互页与分析纯函数及测试。
+- **阶段**:`开发中` —— 对应 `06` 六步流程**第③步确认门 3**(模块 3 完成,等人类确认后做模块 4)
+- **上一步完成**:模块 3(`src/analysis.py` + `app/views/data_analysis.py` + `app/main.py` + 9 个单测)完成,本地门禁全绿(42 passed,覆盖率 97.17%),Streamlit 8004 冒烟启动、`/_stcore/health` 返回 `ok`、首页 HTTP 200,已提交到 `feature/1-project-init-ci-cd`。
+- **下一步 (TODO 第一条)**:模块 4 —— `src/predict.py` + `app/views/prediction.py` 点选预测页与测试。
 - **阻塞项**:无。
 
 ---
@@ -35,7 +35,8 @@
 **第③步 · 逐模块开发(✋ 确认门 3,每模块汇报)**
 - [x] 模块 1:工程骨架(`requirements*.txt`、`pyproject.toml`、`.gitignore`、README)+ 数据入库 + `src/data.py`/`src/features.py` + 22 个单测(本地门禁全绿)
 - [x] 模块 2:`src/train.py`/`src/evaluate.py` + 离线训练与 AUC 门禁单测(留出集 AUC=0.8077,33 passed / 98.31%)
-- [ ] **✋ 确认模块 2 后做模块 3**:`app/views/data_analysis.py` + 分析纯函数与单测
+- [x] 模块 3:`app/views/data_analysis.py` + `src/analysis.py` + 单测(42 passed / 97.17%,8004 冒烟通过)
+- [ ] **✋ 确认模块 3 后做模块 4**:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测
 - [ ] 模块 4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测
 - [ ] 模块 5:`Dockerfile` + `ci.yml`/`cd.yml` + 本地 CI 自检
 
@@ -82,5 +83,6 @@
 - [x] 2026-12-29 Secrets 三项核对通过;切出 `feature/1-project-init-ci-cd`,停在分支确认门。
 - [x] 2026-12-29 模块 1 完成:22 个单测全过,覆盖率 97.96%,ruff 双检通过;数据入库与特征口径统一,排除 `duration`/`id`。
 - [x] 2026-12-29 模块 2 完成:LogisticRegression(balanced) 留出集 AUC=0.8077 / F1=0.4874,质量门禁 0.75;33 passed / 98.31%。
+- [x] 2026-12-29 模块 3 完成:数据分析页(概览/筛选/类别认购率/数值分布/明细预览),42 passed / 97.17%;8004 健康检查 `ok`。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
