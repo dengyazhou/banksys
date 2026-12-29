@@ -8,11 +8,11 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步故障修复**(CD 首跑失败,已按流程回第②步开修复分支)
-- **上一步完成**:yazhou 合并 PR #1(`8ddfe24`);CI on main 全绿;CD run `52481691604` 失败于远端 `docker build` 拉不到 `python:3.11-slim`。已切 `fix/2-cd-image-transfer` 改为 runner 构建 + `docker save/load` 传镜像,并同步反哺 `05` 标准。
-- **下一步 (TODO 第一条)**:本地自检后 push 修复分支并发 PR #2,CI 全绿后停下等 yazhou 合并触发 CD 复检。
+- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步 CD 复检受阻修复**(已按 yazhou 选定方案开修复分支)
+- **上一步完成**:yazhou 合并 PR #2(`19292125`);CI on main run `52482918032` 全绿;CD run `52482918225` 在 runner 构建导出 244MB 镜像后,`rsync` 静默卡 18 分钟被 yazhou 取消;yazhou 选择「SSH 断点续传 + 进度」方案。
+- **下一步 (TODO 第一条)**:本地自检后 push `fix/3-cd-resumable-image-sync` 并发 PR #3,CI 全绿后停下等 yazhou 合并复检 CD。
 - **阻塞项**:
-  1. **✋ 确认门 5(修复 PR)**:PR #2 待人类 Review 与合并(AI 不合并、不删分支)。
+  1. **✋ 确认门 5(修复 PR)**:PR #3 待人类 Review 与合并(AI 不合并、不删分支);合并后 CD 需耐心等待 244MB 镜像续传完成(约 20–30 分钟)。
   2. 服务器侧需确认:安全组放行 8004–8010 端口。
 
 ---
@@ -50,8 +50,9 @@
 
 **第⑥步 · 人工审核 → 合并 → CD(✋ 确认门 6)**
 - [x] yazhou 人工合并 PR #1,触发 CI on main 与 CD
-- [ ] CD 首跑失败 → 修复分支 `fix/2-cd-image-transfer` 发 PR #2,等 yazhou 合并
-- [ ] 盯 CD 流水线,汇报最终端口、`/_stcore/health` 结果与访问地址
+- [x] CD 首跑失败 → 修复分支 `fix/2-cd-image-transfer` 发 PR #2,yazhou 已合并(`19292125`),CI on main 全绿
+- [x] CD 复检 run `52482918225` 卡在 244MB 镜像 rsync 传输被取消 → yazhou 选定「SSH 断点续传 + 进度」,开 `fix/3-cd-resumable-image-sync` 修复并反哺 `05` 标准
+- [ ] PR #3 待 CI 全绿与 yazhou 合并,之后盯 CD 汇报最终端口、`/_stcore/health` 结果与访问地址
 
 ---
 
@@ -77,6 +78,7 @@
 - `joblib.load` 加载损坏文件可能抛 `KeyError`/`EOFError` 而非 `UnpicklingError`:`src/train.py::load_model` 已统一捕获并转为 `ModelNotFoundError`;验证:`test_load_model_corrupted_file_raises` 通过。
 - CD 首跑(run `52481691604`)远端 `docker build` 报 `registry-1.docker.io ... connection refused`,服务器无法直连 Docker Hub:根因是服务器外网镜像源不可达;解决:改在 CI runner 构建镜像并 `docker save | gzip`,rsync 到 `/opt/banksys` 后 `docker load -i`,同步反哺 `05` 第 4/7 节;验证:待 PR #2 合并后 CD 复检。
 - SSH 登录横幅打印 `up.yd.qcloud.com` 微信扫码二维码:仅为服务器登录提示,`ssh`/`rsync` 实测成功,不是 auth 失败;勿误判为密钥问题。
+- CD 复检(run `52482918225`)在 `rsync` 传 244MB `banksys-image.tar.gz` 时静默卡 18 分钟、被人工取消:前两次连接(项目同步)正常,第三次大文件单流 SSH 吞吐不足;后续需 `--partial --info=progress2` 可见进度并支持断点续传,或改用国内镜像仓库 pull。
 
 ---
 
@@ -93,5 +95,7 @@
 - [x] 2026-12-29 模块 5 完成:Dockerfile(build 阶段离线训练固化模型)、CI/CD workflows;本地 CI 自检全绿,停在确认门 4。
 - [x] 2026-12-29 PR #1 已发,云端 CI run 52481250561 全绿(含 docker build),停在确认门 5 等人工 Review/合并。
 - [x] 2026-12-29 PR #1 合并;CD 首跑失败已定位根因并开 `fix/2-cd-image-transfer` 修复,按故障反哺更新 `05` 标准。
+- [x] 2026-12-29 PR #2 已发,CI run 52482592807 全绿,停在确认门 5 等人工合并触发 CD 复检。
+- [x] 2026-12-29 PR #2 合并(`19292125`),CI on main 全绿;CD 复检卡在 244MB 镜像传输被人工取消,已记录根因待定方案。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。

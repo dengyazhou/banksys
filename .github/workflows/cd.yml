@@ -32,14 +32,19 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" "mkdir -p /opt/banksys"
+          ARCHIVE="banksys-image-$(printf '%s' "$GITHUB_SHA" | cut -c1-8).tar.gz"
+          SSH_OPTS="-i ~/.ssh/deploy_key -o ServerAliveInterval=30 -o ServerAliveCountMax=10"
+          ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "mkdir -p /opt/banksys"
           rsync -az --delete \
-            -e "ssh -i ~/.ssh/deploy_key" \
+            -e "ssh $SSH_OPTS" \
             --exclude '.git' --exclude '.venv' --exclude 'artifacts' \
+            --exclude 'banksys-image-*.tar.gz' \
             ./ "${SSH_USER}@${SSH_HOST}:/opt/banksys/"
-          rsync -az \
-            -e "ssh -i ~/.ssh/deploy_key" \
-            /tmp/banksys-image.tar.gz "${SSH_USER}@${SSH_HOST}:/opt/banksys/banksys-image.tar.gz"
+          echo ">> 传输镜像包 ${ARCHIVE}(断点续传 + 整体进度)"
+          rsync -azP --append-verify --info=progress2 \
+            --timeout=600 --contimeout=60 \
+            -e "ssh $SSH_OPTS" \
+            /tmp/banksys-image.tar.gz "${SSH_USER}@${SSH_HOST}:/opt/banksys/${ARCHIVE}"
 
       - name: Load image and restart container
         env:
@@ -49,12 +54,15 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          envs: SSH_HOST
+          envs: SSH_HOST,GITHUB_SHA
           script_stop: true
           script: |
             set -e
             cd /opt/banksys
-            docker load -i /opt/banksys/banksys-image.tar.gz
+            ARCHIVE="banksys-image-$(printf '%s' "$GITHUB_SHA" | cut -c1-8).tar.gz"
+            find /opt/banksys -maxdepth 1 -name 'banksys-image-*.tar.gz' ! -name "$ARCHIVE" -delete
+            docker load -i "/opt/banksys/${ARCHIVE}"
+            rm -f "/opt/banksys/${ARCHIVE}"
 
             port_in_use() {
               ss -ltnH 2>/dev/null | grep -q ":$1 " && return 0
