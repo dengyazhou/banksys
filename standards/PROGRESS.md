@@ -6,15 +6,14 @@
 
 ---
 
-## 当前状态 (最后更新: 2026-12-29 · by AI,待 yazhou 确认)
+## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`初始化` —— 对应 `06` 六步流程**第①步之前的需求确认门**(尚未建仓、未写任何业务代码)
-- **上一步完成**:通读 `standards/README.md`、`00/01/PROGRESS` 与 `02~06`;勘察课程数据集(train 22500×22 含标签、test 7500×21 无标签);填写 `00-project-context.md` 与 `01-requirements.md`(4 条用户故事 + 验收标准)。
-- **下一步 (TODO 第一条)**:等待 yazhou 确认 `00/01/PROGRESS` 与端口/部署信息;确认后执行第①步 `gh` 建仓 + 提示配置 Secrets。
+- **阶段**:`开发中` —— 对应 `06` 六步流程**第④步确认门 4**(本地 CI 自检全绿,等人类确认后 push + 提 PR)
+- **上一步完成**:模块 5(`Dockerfile`、`.dockerignore`、`ci.yml`、`cd.yml`、README 部署说明)完成;本地门禁全绿:`ruff format --check .`、`ruff check .`、`pytest`(48 passed / 97.48%)、`python -m src.train`(AUC=0.8077),两份 workflow YAML 语法校验通过。
+- **下一步 (TODO 第一条)**:等 yazhou 确认后进入第⑤步:push `feature/1-project-init-ci-cd` 并发起 PR,汇报 CI 状态后停下。
 - **阻塞项**:
-  1. 需求与验收标准待 yazhou 确认(本轮已按要求停下)。
-  2. 部署服务器信息待提供:`SSH_HOST`、`SSH_USER`、`SSH_PRIVATE_KEY`(仅配 GitHub Secrets)。
-  3. 本机当前 Python 为 3.14.3,无 `ruff`/`pytest`/`streamlit`/`sklearn`;有 `uv` 可用,后续按 `05` 第 6 节用 `uv` 建 Python 3.11 环境。
+  1. **✋ 确认门 4**:本地自检结果待 yazhou 确认(本地未跑 docker build,按 `05` 第 2 节交给 CI)。
+  2. 服务器侧需确认:SSH 用户可执行 `docker`、放行 8004–8010 端口(CD 运行前准备)。
 
 ---
 
@@ -25,24 +24,26 @@
 - [x] 勘察银行营销数据集结构与标签分布
 - [x] 填写 `standards/00-project-context.md`
 - [x] 填写 `standards/01-requirements.md`(US-1~US-4,含 Given-When-Then 验收标准)
-- [ ] **✋ 等 yazhou 确认上述文档,再进入第①步**
+- [x] yazhou 已确认上述文档,进入第①步
 
 **第①步 · 建仓 + 配 Secrets(✋ 确认门 1)**
-- [ ] `gh` 创建 GitHub 仓库,`main` 仅放最小引导提交(.gitignore / 占位 README)
-- [ ] 提示并等待 yazhou 配置 `SSH_PRIVATE_KEY` / `SSH_HOST` / `SSH_USER`,`gh secret list` 核对
+- [x] `gh` 创建 GitHub 仓库 `dengyazhou/banksys`(public),`main` 仅放最小引导提交 `d9e2605`(.gitignore / 占位 README / standards/)
+- [x] **✋ yazhou 已配置 `SSH_PRIVATE_KEY` / `SSH_HOST` / `SSH_USER`,`gh secret list` 核对三项存在**
 
 **第②步 · 开 feature 分支(✋ 确认门 2)**
-- [ ] 从最新 `main` 切 `feature/1-project-init-ci-cd`,报出分支名等确认
+- [x] 从最新 `main` 切出分支 `feature/1-project-init-ci-cd`
+- [x] yazhou 已确认分支名 `feature/1-project-init-ci-cd`
 
 **第③步 · 逐模块开发(✋ 确认门 3,每模块汇报)**
-- [ ] US-1:工程骨架(`requirements*.txt`、Dockerfile、`.gitignore`、ci.yml/cd.yml、README)与最小应用入口
-- [ ] US-3 前置:数据入库(`data/train.csv`、`data/test.csv`)+ `src/data.py` / `src/features.py` + 单测
-- [ ] US-3:`src/train.py` / `src/evaluate.py` + 离线训练与 AUC 门禁单测
-- [ ] US-2:`app/views/data_analysis.py` + 分析纯函数与单测
-- [ ] US-4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测
+- [x] 模块 1:工程骨架(`requirements*.txt`、`pyproject.toml`、`.gitignore`、README)+ 数据入库 + `src/data.py`/`src/features.py` + 22 个单测(本地门禁全绿)
+- [x] 模块 2:`src/train.py`/`src/evaluate.py` + 离线训练与 AUC 门禁单测(留出集 AUC=0.8077,33 passed / 98.31%)
+- [x] 模块 3:`app/views/data_analysis.py` + `src/analysis.py` + 单测(42 passed / 97.17%,8004 冒烟通过)
+- [x] 模块 4:`src/predict.py` + `app/views/prediction.py` + 推理与输入校验单测(48 passed / 97.48%)
+- [x] 模块 5:`Dockerfile` + `.dockerignore` + `ci.yml`/`cd.yml` + README 部署说明(YAML 校验通过)
+- [x] 本地 CI 自检全绿(48 passed / 97.48% / AUC=0.8077 / ruff 双检通过)
 
 **第④步 · 本地 CI 自检(✋ 确认门 4)**
-- [ ] `ruff format --check .` + `ruff check .` + `pytest --cov --cov-fail-under=80` + 模型 AUC 门禁全绿(本地不强制 docker)
+- [x] `ruff format --check .` + `ruff check .` + `pytest --cov --cov-fail-under=80` + 模型 AUC 门禁全绿(本地不强制 docker)
 
 **第⑤步 · 触发 PR(✋ 确认门 5)**
 - [ ] push feature 分支、AI 主动 `gh pr create`,汇报 PR 链接与 CI 状态后停下
@@ -65,12 +66,14 @@
 | 2026-12-29 | 容器固定 8004,主机优先 8004、占用时在 8004–8010 回退 | 遵循 `05` 第 4 节端口标准与用户指定端口 8004 |
 | 2026-12-29 | 本地 Python 3.11 环境优先用 `uv` 创建 | 本机无 `conda`/`python3.11`,`uv` 已安装,符合 `05` 第 6 节优先级 |
 | 2026-12-29 | 模型质量门禁 `ROC-AUC >= 0.75`,首版可用 LogisticRegression 基线 | 正例率 13.12%,AUC 比准确率更能反映不平衡分类效果;首版上线后可按实测校准 |
+| 2026-12-29 | 数值特征边界由训练集 min/max 自动推断,不硬编码滑块范围 | 本数据集 `age` 16–101、`pdays` 0–1048(含 999),避免 UI 与训练口径漂移 |
 
 ---
 
 ## 已知坑 (GOTCHAS)
 
-- 暂无真实故障记录;首次本地自检与 CI/CD 运行后按“现象:根因;解决;验证”格式追加。
+- 本机 pytest 默认临时目录 `/var/folders/.../T/pytest-of-*` 报 `EEXIST`:沙箱文件代理对已存在的 tmp 根目录重复 mkdir 返回 EEXIST;解决:本地跑 `pytest --basetemp=/tmp/banksys-pytest`;验证:33 passed;CI 标准 runner 无此问题,ci.yml 仍用普通 `pytest`。
+- `joblib.load` 加载损坏文件可能抛 `KeyError`/`EOFError` 而非 `UnpicklingError`:`src/train.py::load_model` 已统一捕获并转为 `ModelNotFoundError`;验证:`test_load_model_corrupted_file_raises` 通过。
 
 ---
 
@@ -78,5 +81,12 @@
 
 - [x] 2026-12-29 读完全部规范并完成数据集勘察(train 22500×22 / test 7500×21 无标签 / 正例率 13.12%)。
 - [x] 2026-12-29 填好 `standards/00-project-context.md` 与 `standards/01-requirements.md`,列出第一批 TODO,停在需求确认门。
+- [x] 2026-12-29 建仓 `dengyazhou/banksys`,`main` 引导提交 `d9e2605` 已推送,停在 Secrets 确认门。
+- [x] 2026-12-29 Secrets 三项核对通过;切出 `feature/1-project-init-ci-cd`,停在分支确认门。
+- [x] 2026-12-29 模块 1 完成:22 个单测全过,覆盖率 97.96%,ruff 双检通过;数据入库与特征口径统一,排除 `duration`/`id`。
+- [x] 2026-12-29 模块 2 完成:LogisticRegression(balanced) 留出集 AUC=0.8077 / F1=0.4874,质量门禁 0.75;33 passed / 98.31%。
+- [x] 2026-12-29 模块 3 完成:数据分析页(概览/筛选/类别认购率/数值分布/明细预览),42 passed / 97.17%;8004 健康检查 `ok`。
+- [x] 2026-12-29 模块 4 完成:点选预测页(月均值自动带出宏观指标、示例客户、概率与结论、免责提示),48 passed / 97.48%。
+- [x] 2026-12-29 模块 5 完成:Dockerfile(build 阶段离线训练固化模型)、CI/CD workflows;本地 CI 自检全绿,停在确认门 4。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。

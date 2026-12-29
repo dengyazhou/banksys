@@ -116,7 +116,7 @@
 - AC1: Given 模型已加载,When 打开认购预测页,Then 所有输入均为点选控件(下拉框/单选框/滑块),至少覆盖 `age`、`job`、`marital`、`education`、`default`、`housing`、`loan`、`contact`、`month`、`day_of_week`、`campaign`、`pdays`、`previous`、`poutcome`;无需手填文本。
 - AC2: Given 用户选择 `month`,When 页面展示输入项,Then 5 个宏观经济指标按该月在 `train.csv` 的均值自动带出并展示来源说明,用户无需手工输入。
 - AC3: Given 用户完成点选并点击"开始预测",When 调用 `src/predict.py`,Then 输出明确结论(`会认购` / `不会认购`)与认购概率(百分比),并附"基于历史数据建模,仅供参考"提示。
-- AC4: Given 输入值均来自训练数据枚举与合法范围,When 提交预测,Then 返回 200 级页面正常渲染,不出现未捕获异常;`pdays=999` 表示"此前从未联系",按训练集编码处理。
+- AC4: Given 输入值均来自训练数据枚举与合法范围,When 提交预测,Then 页面正常渲染,不出现未捕获异常;`pdays` 为距上次联系天数(本数据集 0–1048,常见 999 表示此前从未联系),按训练集实际数值与边界处理。
 - AC5: Given 用户未提供任何输入或数据文件/模型缺失,When 触发预测,Then 给出可读的校验/加载错误提示,页面不崩溃。
 - AC6: Given 服务部署在 8004 端口,When 访问 `http://<SSH_HOST>:<最终端口>/`,Then 首页可导航到数据分析页与预测页,两个页面均可正常交互。
 

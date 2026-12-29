@@ -1,0 +1,17 @@
+.git
+.gitignore
+.venv
+.venv/
+.workbuddy
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+artifacts/
+tests/
+standards/
+README.md
+pyproject.toml
+requirements-dev.txt
