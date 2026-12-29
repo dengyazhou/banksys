@@ -40,10 +40,17 @@ jobs:
             --exclude '.git' --exclude '.venv' --exclude 'artifacts' \
             --exclude 'banksys-image-*.tar.gz' \
             ./ "${SSH_USER}@${SSH_HOST}:/opt/banksys/"
-          echo ">> 传输镜像包 ${ARCHIVE}(断点续传 + 整体进度)"
-          rsync -azP --append-verify --info=progress2 --timeout=600 \
-            -e "ssh $SSH_OPTS" \
-            /tmp/banksys-image.tar.gz "${SSH_USER}@${SSH_HOST}:/opt/banksys/${ARCHIVE}"
+          IMAGE_ID="$(docker image inspect banksys:latest --format '{{.Id}}')"
+          REMOTE_ID="$(ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "docker image inspect banksys:latest --format '{{.Id}}' 2>/dev/null || echo MISSING" | tail -n 1)"
+          echo ">> runner 镜像 ${IMAGE_ID} / 服务器镜像 ${REMOTE_ID}"
+          if [ "$IMAGE_ID" = "$REMOTE_ID" ]; then
+            echo ">> 服务器已有相同镜像,跳过镜像包传输"
+          else
+            echo ">> 传输镜像包 ${ARCHIVE}(断点续传 + 整体进度)"
+            rsync -azP --append-verify --info=progress2 --timeout=600 \
+              -e "ssh $SSH_OPTS" \
+              /tmp/banksys-image.tar.gz "${SSH_USER}@${SSH_HOST}:/opt/banksys/${ARCHIVE}"
+          fi
 
       - name: Load image and restart container
         env:
@@ -54,23 +61,20 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           envs: SSH_HOST,GITHUB_SHA
-          script_stop: true
           script: |
             set -e
             cd /opt/banksys
             ARCHIVE="banksys-image-$(printf '%s' "$GITHUB_SHA" | cut -c1-8).tar.gz"
             find /opt/banksys -maxdepth 1 -name 'banksys-image-*.tar.gz' ! -name "$ARCHIVE" -delete
-            docker load -i "/opt/banksys/${ARCHIVE}"
-            rm -f "/opt/banksys/${ARCHIVE}"
-
-            port_in_use() {
-              ss -ltnH 2>/dev/null | grep -q ":$1 " && return 0
-              docker ps --format "{{.Ports}}" 2>/dev/null | grep -q ":$1->" && return 0
-              return 1
-            }
+            if [ -f "/opt/banksys/${ARCHIVE}" ]; then
+              docker load -i "/opt/banksys/${ARCHIVE}"
+              rm -f "/opt/banksys/${ARCHIVE}"
+            else
+              echo ">> 复用服务器已有镜像 banksys:latest"
+            fi
             PORT=""
             for p in $(seq 8004 8010); do
-              if ! port_in_use "$p"; then PORT="$p"; break; fi
+              if ! ss -ltnH 2>/dev/null | grep -q ":${p} " && ! docker ps --format '{{.Ports}}' 2>/dev/null | grep -q ":${p}->"; then PORT="$p"; break; fi
             done
             [ -z "$PORT" ] && { echo "预留端口区间已全部占用,部署中止"; exit 1; }
             echo ">> 部署到主机端口 $PORT"
