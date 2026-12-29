@@ -8,11 +8,11 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步 CD 复检受阻修复**(rsync 参数错误,已开新修复分支)
-- **上一步完成**:yazhou 合并 PR #3(`08c6da9`);CD run `52486938633` 在 Sync 步骤 1 分钟内因 `--contimeout` 仅支持 rsync daemon 报错退出(修复分支自身引入的参数错误)。
-- **下一步 (TODO 第一条)**:本地自检后 push `fix/4-cd-rsync-ssh-options` 并发 PR #4,CI 全绿后停下等 yazhou 合并复检 CD。
+- **阶段**:`联调` —— 对应 `06` 六步流程**第⑥步 CD 最终修复**(镜像已传完并 load 成功,只剩部署脚本修复)
+- **上一步完成**:yazhou 合并 PR #4(`bd7f706`);CD run `52487846547` 耗时约 3 小时传完 244MB 镜像,Sync 与 `docker load` 均成功,但在 Load 步骤因 `script_stop: true` 按行拆分多行 `port_in_use()` 函数导致整体 exit 1。服务器现已存在 `banksys:latest` 镜像(未起容器)。
+- **下一步 (TODO 第一条)**:本地自检后 push `fix/5-cd-skip-image-when-unchanged` 并发 PR #5,CI 全绿后停下等 yazhou 合并复检 CD。
 - **阻塞项**:
-  1. **✋ 确认门 5(修复 PR)**:PR #4 待人类 Review 与合并(AI 不合并、不删分支);合并后 CD 需耐心等待 244MB 镜像续传完成(约 20–30 分钟)。
+  1. **✋ 确认门 5(修复 PR)**:PR #5 待人类 Review 与合并(AI 不合并、不删分支);合并后因「镜像 ID 相同跳过传输」应可在数分钟内完成部署。
   2. 服务器侧需确认:安全组放行 8004–8010 端口。
 
 ---
@@ -53,8 +53,9 @@
 - [x] CD 首跑失败 → 修复分支 `fix/2-cd-image-transfer` 发 PR #2,yazhou 已合并(`19292125`),CI on main 全绿
 - [x] CD 复检 run `52482918225` 卡在 244MB 镜像 rsync 传输被取消 → yazhou 选定「SSH 断点续传 + 进度」,开 `fix/3-cd-resumable-image-sync` 修复并反哺 `05` 标准
 - [x] PR #3 已发,CI run `52486434755` 全绿,yazhou 已合并(`08c6da9`);CD run `52486938633` 报 `--contimeout` 仅支持 daemon
-- [ ] PR #4 修复 `-o ConnectTimeout=30` 待 CI 全绿与 yazhou 合并
-- [ ] 合并后盯 CD 汇报最终端口、`/_stcore/health` 结果与访问地址
+- [x] PR #4 修复 `-o ConnectTimeout=30`,CI run `52487398926` 全绿,yazhou 已合并(`bd7f706`)
+- [x] CD run `52487846547` 传完 244MB 镜像并 load 成功,但 Load 步骤 `script_stop` 拆坏多行函数 → 开 `fix/5-cd-skip-image-when-unchanged`(去 script_stop + 镜像 ID 相同跳过传输)
+- [ ] PR #5 待 CI 全绿与 yazhou 合并,之后盯 CD 汇报最终端口、`/_stcore/health` 结果与访问地址
 
 ---
 
@@ -82,6 +83,8 @@
 - SSH 登录横幅打印 `up.yd.qcloud.com` 微信扫码二维码:仅为服务器登录提示,`ssh`/`rsync` 实测成功,不是 auth 失败;勿误判为密钥问题。
 - CD 复检(run `52482918225`)在 `rsync` 传 244MB `banksys-image.tar.gz` 时静默卡 18 分钟、被人工取消:前两次连接(项目同步)正常,第三次大文件单流 SSH 吞吐不足;后续需 `--partial --info=progress2` 可见进度并支持断点续传,或改用国内镜像仓库 pull。
 - rsync 3.5.2 报 `The --contimeout option may only be used when connecting to an rsync daemon`(CD run `52486938633`):`--contimeout` 只适用于 `rsync://` daemon,SSH remote shell 需用 `-e "ssh -o ConnectTimeout=30"`;验证:`fix/4` 本地自检 + PR CI 检查。
+- `appleboy/ssh-action@v1.0.3` 的 `script_stop: true` 在 `scriptCommands()` 里按 `\n` 拆分脚本并逐行插入 exit code 检查:多行 shell 函数(如 `port_in_use() { ... }`)被拆坏,表现为 `docker load` 输出 `Loaded image` 后整体 exit 1(CD run `52487846547`);解决:去掉该选项、脚本首行 `set -e`,复杂判断单行化。
+- 跨境 SSH 单流实际吞吐约 0.02–0.08 MB/s,244MB 镜像耗时约 3 小时:CD 增加 runner/服务器镜像 ID 比对,相同则跳过传输,避免每次部署重传。
 
 ---
 
@@ -102,5 +105,7 @@
 - [x] 2026-12-29 PR #2 合并(`19292125`),CI on main 全绿;CD 复检卡在 244MB 镜像传输被人工取消,已记录根因待定方案。
 - [x] 2026-12-29 yazhou 选定「SSH 断点续传 + 进度」,`fix/3-cd-resumable-image-sync` 发 PR #3,CI run `52486434755` 全绿,停在确认门 5。
 - [x] 2026-12-29 PR #3 合并(`08c6da9`),CD run `52486938633` 因 `--contimeout` 参数错误快速失败,已开 `fix/4-cd-rsync-ssh-options` 修复并反哺 `05` 标准。
+- [x] 2026-12-29 PR #4 已发,CI run `52487398926` 全绿,停在确认门 5。
+- [x] 2026-12-29 PR #4 合并(`bd7f706`),CD 镜像传完并 load 成功但部署脚本被 `script_stop` 拆坏;开 `fix/5-cd-skip-image-when-unchanged` 修复并反哺 `05` 标准。
 
 > 反臃肿:里程碑超过 15 条时,把更早内容合并成一行摘要,保持本文件可快速阅读。
