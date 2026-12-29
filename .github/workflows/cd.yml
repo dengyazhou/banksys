@@ -76,16 +76,25 @@ jobs:
             else
               echo ">> 复用服务器已有镜像 banksys:latest"
             fi
+            # 先删除自身旧容器并等 docker-proxy 释放端口,再选端口:
+            # 否则旧 banksys 占用的 8004 会被误判为「已占用」而漂移到 8005(安全组未放行 → 外部不可达)
+            docker rm -f banksys 2>/dev/null || true
+            sleep 1
             PORT=""
             for p in $(seq 8004 8010); do
-              if ! ss -ltnH 2>/dev/null | grep -q ":${p} " && ! docker ps --format '{{.Ports}}' 2>/dev/null | grep -q ":${p}->"; then PORT="$p"; break; fi
+              if ! ss -ltnH 2>/dev/null | grep -q ":${p} "; then PORT="$p"; break; fi
             done
             [ -z "$PORT" ] && { echo "预留端口区间已全部占用,部署中止"; exit 1; }
             echo ">> 部署到主机端口 $PORT"
 
-            docker rm -f banksys 2>/dev/null || true
             docker run -d --name banksys --restart unless-stopped -p "${PORT}:8004" banksys:latest
             sleep 3
             curl -fsS "http://localhost:${PORT}/_stcore/health"
             echo ""
             echo ">> 部署成功:http://${SSH_HOST}:${PORT}/_stcore/health"
+            # 公网地址可达性探测:localhost 健康检查无法发现云安全组未放行该端口
+            if curl -fsS --max-time 6 "http://${SSH_HOST}:${PORT}/_stcore/health" >/dev/null 2>&1; then
+              echo ">> 外部可达性检查通过"
+            else
+              echo ">> 警告:公网 ${SSH_HOST}:${PORT} 不可达,请检查云安全组是否放行该端口"
+            fi

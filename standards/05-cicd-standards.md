@@ -98,29 +98,33 @@ RUN pip install --no-cache-dir --timeout 120 -i "${PIP_INDEX_URL}" -r requiremen
 set -e
 docker build --build-arg PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple -t <APP>:latest .
 
+# 必须先删自身旧容器再选端口,否则旧容器占用的 <PORT> 会被误判为占用而回退到未放行的端口
+docker rm -f <APP> 2>/dev/null || true   # 一步停删自身旧容器,幂等可重跑
+sleep 1                                  # 等 docker-proxy 释放监听
+
 # 端口:容器内端口固定;主机端口优先 <PORT>,被占用就在预留区间自动找空闲端口。
-port_in_use() {
-  ss -ltnH 2>/dev/null | grep -q ":$1 " && return 0
-  docker ps --format "{{.Ports}}" 2>/dev/null | grep -q ":$1->" && return 0
-  return 1
-}
+# 只用 ss 检查监听即可(docker-proxy 也会出现在 ss 里);避免多行函数,防止 ssh-action 按行拆分脚本
 PORT=""
 for p in $(seq <PORT> <PORT_MAX>); do
-  if ! port_in_use "$p"; then PORT="$p"; break; fi
+  if ! ss -ltnH 2>/dev/null | grep -q ":${p} "; then PORT="$p"; break; fi
 done
 [ -z "$PORT" ] && { echo "预留端口区间已全部占用,部署中止"; exit 1; }
 echo ">> 部署到主机端口 $PORT"
 
-docker rm -f <APP> 2>/dev/null || true   # 一步停删自身旧容器,幂等可重跑
 docker run -d --name <APP> --restart unless-stopped -p ${PORT}:<容器内端口> <APP>:latest
 sleep 3
 curl -fsS "http://localhost:${PORT}/<HEALTHCHECK>"
 echo ">> 部署成功:http://<SSH_HOST>:${PORT}/<HEALTHCHECK>"
+# localhost 健康检查无法发现云安全组未放行该端口,补一个非阻塞公网探测
+curl -fsS --max-time 6 "http://<SSH_HOST>:${PORT}/<HEALTHCHECK>" >/dev/null 2>&1 \
+  && echo ">> 外部可达性检查通过" \
+  || echo ">> 警告:公网 <SSH_HOST>:${PORT} 不可达,请检查云安全组是否放行该端口"
 ```
 
 > **端口标准**:容器内端口固定,**主机端口可回退**(预留如 `<PORT>`-`<PORT_MAX>` 一段)。
 > 起容器用 `docker rm -f <APP>` 一步停删自身旧容器保证幂等;**不要**盲目删除占用端口的他人容器。
-> 防火墙/安全组要放行整段预留端口;最终落在哪个端口由 CD 日志打印。
+> **删旧容器必须发生在端口选择之前**,且只用 `ss -ltnH` 判断监听;若用 `docker ps --format '{{.Ports}}'` 会把自身旧容器的端口当成他人占用,导致每次部署端口向后漂移。
+> 防火墙/安全组要放行整段预留端口;**若只放行了 `<PORT>`,一旦回退到别的端口服务就外部不可达**,因此部署后要额外做公网可达性探测。最终落在哪个端口由 CD 日志打印。
 > 踩坑:`docker run` 报 `port is already allocated`(exit 125)就是主机端口被占用所致。
 
 ---
@@ -184,7 +188,8 @@ pip install -r requirements.txt -r requirements-dev.txt -i https://pypi.tuna.tsi
 | Actions 读不到变量 | Secret 名是否拼错、是否在正确仓库 |
 | SSH 登录失败 | 私钥/公钥是否匹配、`authorized_keys`、用户权限 |
 | rsync 成功但 docker build 失败 | 依赖下载、镜像源、Dockerfile |
-| 服务器本机 curl 通,外网打不开 | 安全组/防火墙是否放行端口(含回退端口段) |
+| 服务器本机 curl 通,外网打不开 | 安全组/防火墙是否放行端口(含回退端口段);注意 `localhost` 健康检查发现不了这个问题,要额外探测公网 `http://<SSH_HOST>:<PORT>/<HEALTHCHECK>` |
+| 每次部署端口向后漂移(8004 → 8005 → …),且漂移后外网打不开 | 端口检查发生在 `docker rm -f <APP>` **之前**,`docker ps --format '{{.Ports}}'` 把自身旧容器占用的 `<PORT>` 误判为他人占用;且云安全组往往只放行了 `<PORT>`。修复:先删旧容器并 `sleep 1`,只用 `ss -ltnH` 判断监听,部署后补公网可达性探测 |
 | CD 日志二次报错 | 部署脚本是否缺 `set -e` |
 
 ---
