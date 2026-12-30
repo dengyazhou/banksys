@@ -29,10 +29,21 @@ except ModelNotFoundError as exc:
     st.error(f"模型加载失败: {exc}")
     st.stop()
 
+
+def _render_data_analysis() -> None:
+    data_analysis.render(df)
+
+
+def _render_prediction() -> None:
+    prediction.render(bundle)
+
+
+# 必须显式指定唯一 url_path:两个 callable 同名(尤其 lambda)会被推断为同一
+# pathname `/<lambda>`,st.navigation 抛 StreamlitAPIException,页面整体白屏。
 page = st.navigation(
     [
-        st.Page(lambda: data_analysis.render(df), title="数据分析", default=True),
-        st.Page(lambda: prediction.render(bundle), title="认购预测"),
+        st.Page(_render_data_analysis, title="数据分析", url_path="data-analysis", default=True),
+        st.Page(_render_prediction, title="认购预测", url_path="prediction"),
     ]
 )
 page.run()

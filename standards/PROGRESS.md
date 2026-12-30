@@ -8,12 +8,13 @@
 
 ## 当前状态 (最后更新: 2026-12-29 · by AI)
 
-- **阶段**:`已交付` —— `06` 六步流程**全部走完**;线上 `http://118.89.184.174:8004/` 已可从公网访问(HTTP 200 + `/_stcore/health` = `ok`)
-- **上一步完成**:PR #7 合并后 CD 再次部署,把容器漂移到 **8005**(该端口云安全组未放行),用户访问 8004 报 `ERR_CONNECTION_REFUSED`。已 SSH 登录服务器定位根因并把容器改回 **8004**,公网验证 200 OK;同时开 `fix/8-cd-port-drift` 修 CD 端口漂移 bug。
-- **下一步 (TODO 第一条)**:等 yazhou 合并 PR #8,触发 CD 复检确认端口稳定在 8004;之后人工验收两个页面。
+- **阶段**:`已交付(线上验收修复中)` —— 六步流程已闭环;公网 8004 可访问,但用户打开页面报 `StreamlitAPIException`,正在走修复 PR #9
+- **上一步完成**:PR #8 已合并(端口漂移修复进入 `main`);用户浏览器能打开 8004 后,页面内抛 `Two pages resolve to the URL pathname /<lambda>` —— `st.navigation` 两个 lambda 被推断为同一 pathname。已用 AppTest 本地复现,开 `fix/9-streamlit-page-url-path` 修 `url_path` 并补 3 个页面级回归测试。
+- **下一步 (TODO 第一条)**:等 yazhou 合并 PR #9,CD 复检后人工验收两个页面。
 - **阻塞项**:
-  1. **✋ 确认门 5**:PR #8 待人类 Review 与合并(AI 不合并、不删分支)。
+  1. **✋ 确认门 5**:PR #9 待人类 Review 与合并(AI 不合并、不删分支)。
   2. 云安全组目前只放行 8003 / 8004,**未放行 8005–8010**;端口回退区间与实际放行范围不一致,建议放行整段或取消回退。
+  3. ~~本机沙箱临时出现 `sitecustomize._BrokerProtocolError: execution capability 已过期`~~ 已恢复,ruff 双检 + 51 passed / 97.48% 全量门禁通过。
 
 ---
 
@@ -60,7 +61,8 @@
 - [x] PR #6 已发,CI run `52523726666` 全绿,yazhou 已合并(`1f4269b`)
 - [x] CD run `52525413028` 全绿:命中「服务器本地增量构建」跳过镜像传输,全程 2 分 47 秒,部署到主机端口 **8004**,`/_stcore/health` 返回 `ok`
 - [x] PR #7(文档收尾)yazhou 已合并;CD 再次部署时端口漂移到 8005 导致公网打不开,已 SSH 手动改回 8004 并验证 200 OK
-- [ ] **✋ PR #8 `fix/8-cd-port-drift` 待合并**:先删旧容器再选端口 + 公网可达性探测;合并后盯 CD 确认端口稳定 8004
+- [x] PR #8 `fix/8-cd-port-drift` yazhou 已合并(先删旧容器再选端口 + 公网可达性探测,反哺 `05` 标准)
+- [ ] **✋ PR #9 `fix/9-streamlit-page-url-path` 待合并**:两个 `st.Page` 显式唯一 `url_path` + 3 个 AppTest 页面级回归测试;合并后盯 CD 并人工验收两页
 
 ---
 
@@ -95,6 +97,9 @@
 - 本机无法直连部署服务器(`curl http://<SSH_HOST>:8005` 与 `ssh -p 26662` 均超时):先前误判为整体安全组阻断,实际 `SSH_HOST=118.89.184.174`,SSH 22 通、`root + ~/.ssh/id_rsa` 可登录(微信扫码横幅只是登录提示);8003/8004 放行、8005–8010 未放行。
 - `localhost` 健康检查通过 ≠ 公网可访问:CD 只 `curl localhost:${PORT}` 时,端口漂移到安全组未放行的 8005 仍显示部署成功。修复:部署脚本补公网 `http://${SSH_HOST}:${PORT}/_stcore/health` 非阻塞探测。
 - 端口每次部署向后漂移(8004 → 8005):CD/标准脚本把端口检查放在 `docker rm -f banksys` 之前,`docker ps --format '{{.Ports}}' | grep ":8004->"` 把**自身旧容器**占用的 8004 误判为他人占用。修复:先删旧容器 → `sleep 1` 等 docker-proxy 释放 → 只用 `ss -ltnH` 判断监听。
+- `streamlit.errors.StreamlitAPIException: Two pages resolve to the URL pathname /<lambda>`(线上页面白屏):`st.navigation` 里两个 lambda 的 callable name 都是 `<lambda>`,被推断成同一 pathname;每个 `st.Page` 必须显式设唯一 `url_path`。**首页 curl 200 / 健康检查 ok 都发现不了**,因为 Streamlit 首页是静态外壳,脚本异常要等 WebSocket 会话建立;已用 `streamlit.testing.v1.AppTest` 复现并纳入单测(见 `03` 第 1 节)。
+- `AppTest.from_file` 的相对路径按「调用它的测试文件」解析:写 `"app/main.py"` 会找成 `tests/app/main.py` 并报 `FileNotFoundError`,必须传 `Path(__file__).resolve().parent.parent / "app" / "main.py"`。
+- 本地沙箱 `sitecustomize._BrokerProtocolError: execution capability 已过期`:全量 pytest 在 collection 阶段即被拦(与代码无关,沙箱临时故障);恢复后 ruff 双检 + 51 passed / 97.48% 全绿。遇到此类报错先单独跑新测试缩小范围,别误判成代码回归。
 
 ---
 
